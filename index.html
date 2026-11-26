@@ -1722,7 +1722,31 @@
                 <div class="overflow-x-auto"><table class="w-full min-w-[540px] text-left text-sm"><thead><tr class="border-b border-slate-200 text-xs text-slate-500"><th class="px-2 py-3">Item</th><th class="px-2 py-3">Disponível</th><th class="px-2 py-3">Cautelado</th><th class="px-2 py-3">Total</th><th class="px-2 py-3">Ação</th></tr></thead><tbody id="inventoryItemsBody"></tbody></table></div>
               </div>
             </div>
-          </div>        </section>
+          </div>
+        </section>
+
+        <dialog id="inventoryEditModal" aria-labelledby="inventoryEditModalTitle" class="max-h-[90vh] w-11/12 max-w-3xl overflow-y-auto rounded-2xl border-0 p-0 shadow-2xl backdrop:bg-slate-950/50">
+          <form id="inventoryEditForm" class="space-y-4 p-6">
+            <div class="flex items-start justify-between gap-4">
+              <div>
+                <h2 id="inventoryEditModalTitle" class="text-xl font-semibold">Editar item do estoque</h2>
+                <p class="mt-1 text-sm text-slate-500">Atualize os dados e o saldo total do item.</p>
+              </div>
+              <button type="button" class="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Fechar edição do item" data-inventory-edit-close>✕</button>
+            </div>
+            <div><label for="inventoryEditName" class="text-sm text-slate-600">Nome do item</label><input id="inventoryEditName" name="name" required maxlength="100" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><div><label for="inventoryEditFicha" class="text-sm text-slate-600">Nº ficha</label><input id="inventoryEditFicha" name="ficha" maxlength="40" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div><div><label for="inventoryEditVehicle" class="text-sm text-slate-600">Viatura</label><input id="inventoryEditVehicle" name="vehicle" maxlength="100" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div></div>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><div><label for="inventoryEditOriginal" class="text-sm text-slate-600">Nº original</label><input id="inventoryEditOriginal" name="originalCode" maxlength="100" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div><div><label for="inventoryEditParallel" class="text-sm text-slate-600">Nº paralelo</label><input id="inventoryEditParallel" name="parallelCode" maxlength="100" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div></div>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><div><label for="inventoryEditGroup" class="text-sm text-slate-600">Grupo</label><input id="inventoryEditGroup" name="group" maxlength="100" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div><div><label for="inventoryEditSimatEx" class="text-sm text-slate-600">SIMATEX</label><input id="inventoryEditSimatEx" name="simatEx" maxlength="50" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div></div>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><div><label for="inventoryEditLocation" class="text-sm text-slate-600">Local / prateleira</label><input id="inventoryEditLocation" name="location" maxlength="100" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div><div><label for="inventoryEditTotalQuantity" class="text-sm text-slate-600">Quantidade total</label><input id="inventoryEditTotalQuantity" name="totalQuantity" type="number" min="1" step="1" required class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /><p id="inventoryEditBalanceSummary" class="mt-1 text-xs text-slate-500"></p></div></div>
+            <div><label for="inventoryEditUnitPrice" class="text-sm text-slate-600">Valor unitário (R$)</label><input id="inventoryEditUnitPrice" name="unitPrice" type="number" min="0" step="0.01" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div>
+            <div><label for="inventoryEditNotes" class="text-sm text-slate-600">Observação</label><input id="inventoryEditNotes" name="notes" maxlength="240" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div>
+            <div class="flex flex-col-reverse justify-end gap-2 border-t border-slate-200 pt-4 sm:flex-row">
+              <button type="button" data-inventory-edit-close data-cancel class="rounded-md border border-slate-200 px-4 py-2 text-sm font-medium hover:bg-slate-50">Cancelar</button>
+              <button type="submit" class="rounded-md bg-accent px-4 py-2 font-semibold text-white hover:bg-accent-dark">Salvar alterações</button>
+            </div>
+          </form>
+        </dialog>
 
         <section id="cautela" data-section class="hidden">
           <div>

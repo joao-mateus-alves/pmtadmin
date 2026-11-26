@@ -283,7 +283,7 @@ const permissionNames = {
   delete: "excluir",
   scaleEdit: "editar a escala",
   inventoryView: "visualizar o estoque",
-  inventoryEdit: "cadastrar itens e entradas",
+  inventoryEdit: "cadastrar e editar itens, ajustar quantidades e registrar entradas",
   cautelaView: "visualizar cautelas",
   cautelaCreate: "registrar cautelas",
   cautelaReturn: "registrar descautelas"
@@ -979,6 +979,8 @@ const inventoryItemsBody = document.getElementById("inventoryItemsBody");
 const inventoryLoansBody = document.getElementById("inventoryLoansBody");
 const inventoryHistoryBody = document.getElementById("inventoryHistoryBody");
 const inventoryItemForm = document.getElementById("inventoryItemForm");
+const inventoryEditModal = document.getElementById("inventoryEditModal");
+const inventoryEditForm = document.getElementById("inventoryEditForm");
 const inventoryLoanForm = document.getElementById("inventoryLoanForm");
 const inventoryLoanSearch = document.getElementById("inventoryLoanSearch");
 const inventorySearch = document.getElementById("inventorySearch");
@@ -1131,7 +1133,10 @@ function renderInventory() {
     const total = Number(item.totalQuantity || 0);
     const loaned = Number(item.loanedQuantity || 0);
     const details = [item.ficha && `Ficha ${item.ficha}`, item.vehicle, item.group, item.location && `Prateleira ${item.location}`, item.originalCode && `Original ${item.originalCode}`, item.parallelCode && `Paralelo ${item.parallelCode}`, item.simatEx && `SIMATEX ${item.simatEx}`, item.unitPrice && `R$ ${item.unitPrice}`].filter(Boolean).join(" · ");
-    return `<tr class="border-b border-slate-100"><td class="px-2 py-3"><span class="font-medium">${safeText(item.name, "Item")}</span><span class="block text-xs text-slate-500">${safeText(details, "Local não informado")}</span></td><td class="px-2 py-3">${Math.max(0, total - loaned)}</td><td class="px-2 py-3">${loaned}</td><td class="px-2 py-3">${total}</td><td class="px-2 py-3">${hasPermission("inventoryEdit") ? `<button type="button" class="text-accent" data-inventory-entry="${safeText(item.id, "")}">＋ Entrada</button>` : "—"}</td></tr>`;
+    const actions = hasPermission("inventoryEdit")
+      ? `<div class="flex flex-wrap gap-2"><button type="button" class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-accent shadow-sm transition hover:border-accent hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2" data-inventory-edit="${safeText(item.id, "")}" aria-label="Editar ${safeText(item.name, "item")}">Editar</button><button type="button" class="inline-flex items-center rounded-lg border border-accent bg-accent px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-accent-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2" data-inventory-entry="${safeText(item.id, "")}" aria-label="Registrar entrada para ${safeText(item.name, "item")}">＋ Entrada</button></div>`
+      : "—";
+    return `<tr class="border-b border-slate-100"><td class="px-2 py-3"><span class="font-medium">${safeText(item.name, "Item")}</span><span class="block text-xs text-slate-500">${safeText(details, "Local não informado")}</span></td><td class="px-2 py-3">${Math.max(0, total - loaned)}</td><td class="px-2 py-3">${loaned}</td><td class="px-2 py-3">${total}</td><td class="px-2 py-3">${actions}</td></tr>`;
   }).join("") : `<tr><td colspan="5" class="px-2 py-6 text-center text-slate-500">${query ? "Nenhum item encontrado." : "Estoque vazio. Cadastre o primeiro item."}</td></tr>`;
 
   const availableItems = items.filter((item) => Number(item.totalQuantity || 0) > Number(item.loanedQuantity || 0));
@@ -1278,6 +1283,37 @@ document.getElementById("inventoryWriteOffForm")?.addEventListener("submit", asy
 });
 
 inventoryItemsBody?.addEventListener("click", async (event) => {
+  const editButton = event.target.closest("[data-inventory-edit]");
+  if (editButton) {
+    if (!requirePermission("inventoryEdit")) return;
+    const item = state.inventoryItems.find((entry) => entry.id === editButton.dataset.inventoryEdit);
+    if (!item || !inventoryEditModal || !inventoryEditForm) return;
+    const fields = {
+      name: item.name || "",
+      ficha: item.ficha || "",
+      vehicle: item.vehicle || "",
+      originalCode: item.originalCode || "",
+      parallelCode: item.parallelCode || "",
+      group: item.group || "",
+      simatEx: item.simatEx || "",
+      location: item.location || item.code || "",
+      unitPrice: item.unitPrice || "",
+      notes: item.notes || ""
+    };
+    Object.entries(fields).forEach(([name, value]) => {
+      inventoryEditForm.querySelector(`[name="${name}"]`).value = value;
+    });
+    const totalQuantityInput = inventoryEditForm.querySelector('[name="totalQuantity"]');
+    totalQuantityInput.value = String(Number(item.totalQuantity || 0));
+    totalQuantityInput.min = String(Math.max(1, Number(item.loanedQuantity || 0)));
+    document.getElementById("inventoryEditBalanceSummary").textContent =
+      `${Number(item.loanedQuantity || 0)} cautelado(s) · ${Math.max(0, Number(item.totalQuantity || 0) - Number(item.loanedQuantity || 0))} disponível(is)`;
+    inventoryEditForm.dataset.itemId = item.id;
+    inventoryEditModal.showModal();
+    inventoryEditForm.querySelector('[name="name"]').focus();
+    return;
+  }
+
   const button = event.target.closest("[data-inventory-entry]");
   if (!button || !requirePermission("inventoryEdit")) return;
   const item = state.inventoryItems.find((entry) => entry.id === button.dataset.inventoryEntry);
@@ -1296,6 +1332,61 @@ inventoryItemsBody?.addEventListener("click", async (event) => {
   setInventoryTab("register");
   document.getElementById("inventoryItemQuantity").focus();
   document.getElementById("inventoryItemEditor").scrollIntoView({ behavior: "smooth", block: "center" });
+});
+
+inventoryEditModal?.querySelectorAll("[data-inventory-edit-close]").forEach((button) => {
+  button.addEventListener("click", () => inventoryEditModal.close());
+});
+inventoryEditModal?.addEventListener("click", (event) => {
+  if (event.target === inventoryEditModal) inventoryEditModal.close();
+});
+inventoryEditModal?.addEventListener("close", () => {
+  delete inventoryEditForm.dataset.itemId;
+});
+
+inventoryEditForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!requirePermission("inventoryEdit")) return;
+  const itemId = inventoryEditForm.dataset.itemId;
+  const item = state.inventoryItems.find((entry) => entry.id === itemId);
+  if (!item) return showPopup("O item não está mais disponível. Atualize a tela e tente novamente.", "error");
+  const name = inventoryEditForm.querySelector('[name="name"]').value.trim();
+  const totalQuantity = Number(inventoryEditForm.querySelector('[name="totalQuantity"]').value);
+  const fields = {
+    ficha: inventoryEditForm.querySelector('[name="ficha"]').value.trim(),
+    vehicle: inventoryEditForm.querySelector('[name="vehicle"]').value.trim(),
+    originalCode: inventoryEditForm.querySelector('[name="originalCode"]').value.trim(),
+    parallelCode: inventoryEditForm.querySelector('[name="parallelCode"]').value.trim(),
+    group: inventoryEditForm.querySelector('[name="group"]').value.trim(),
+    simatEx: inventoryEditForm.querySelector('[name="simatEx"]').value.trim(),
+    location: inventoryEditForm.querySelector('[name="location"]').value.trim(),
+    unitPrice: inventoryEditForm.querySelector('[name="unitPrice"]').value.trim(),
+    notes: inventoryEditForm.querySelector('[name="notes"]').value.trim()
+  };
+  if (!name || !Number.isInteger(totalQuantity) || totalQuantity < Math.max(1, Number(item.loanedQuantity || 0))) {
+    return showPopup("Informe o nome do item e um saldo total inteiro que não seja menor que a quantidade cautelada.", "error");
+  }
+  try {
+    const result = await runTransaction(ref(db, `inventory/items/${itemId}`), (current) => {
+      if (!current || totalQuantity < Number(current.loanedQuantity || 0)) return;
+      const updatedItem = {
+        ...current,
+        ...fields,
+        name,
+        totalQuantity,
+        loanedQuantity: Number(current.loanedQuantity || 0),
+        updatedAt: Date.now()
+      };
+      delete updatedItem.code;
+      return updatedItem;
+    });
+    if (!result.committed) return showPopup("A quantidade cautelada foi alterada. Atualize o item e tente novamente.", "error");
+    inventoryEditModal.close();
+    delete inventoryEditForm.dataset.itemId;
+    showPopup("Item atualizado com sucesso.", "success");
+  } catch (error) {
+    showPopup(`Não foi possível atualizar o item: ${error.message}`, "error");
+  }
 });
 
 inventoryLoanForm?.addEventListener("submit", async (event) => {
