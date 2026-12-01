@@ -1199,15 +1199,7 @@ inventoryExportPdf?.addEventListener("click", () => {
     .sort((a, b) => (a.name || "").localeCompare(b.name || "", "pt-BR"));
   if (!items.length) return showPopup("Nenhum item corresponde aos filtros atuais para exportar.", "info");
 
-  const generatedAt = new Date().toLocaleString("pt-BR");
-  const rows = items.map((item) => {
-    const total = Number(item.totalQuantity || 0);
-    const loaned = Number(item.loanedQuantity || 0);
-    const available = Math.max(0, total - loaned);
-    const priceValue = Number(item.unitPrice);
-    const unitPrice = item.unitPrice && Number.isFinite(priceValue)
-      ? new Intl.NumberFormat("pt-BR", {style: "currency", currency: "BRL"}).format(priceValue)
-      : "—";
+  const itemCells = (item) => {
     const identification = [
       item.ficha && `Ficha: ${item.ficha}`,
       item.vehicle && `Viatura: ${item.vehicle}`,
@@ -1219,14 +1211,15 @@ inventoryExportPdf?.addEventListener("click", () => {
       item.group && `Grupo: ${item.group}`,
       (item.location || item.code) && `Local: ${item.location || item.code}`
     ].filter(Boolean).join(" · ");
-    return `<tr>
-      <td><strong>${safeText(formatInventoryItemName(item.name), "ITEM")}</strong><span class="secondary">${safeText(identification)}</span></td>
-      <td>${safeText(classification)}</td>
-      <td class="quantity">${available} / ${loaned} / ${total}</td>
-      <td>${safeText(unitPrice)}</td>
-      <td>${safeText(item.notes)}</td>
-    </tr>`;
-  }).join("");
+    return `<td><strong>${safeText(formatInventoryItemName(item.name), "ITEM")}</strong>${identification ? `<span class="secondary">${safeText(identification)}</span>` : ""}</td>
+      <td>${safeText(classification)}</td>`;
+  };
+  const rows = [];
+  for (let index = 0; index < items.length; index += 2) {
+    const firstItem = itemCells(items[index]);
+    const secondItem = items[index + 1] ? itemCells(items[index + 1]) : "<td></td><td></td>";
+    rows.push(`<tr>${firstItem}${secondItem}</tr>`);
+  }
   const reportWindow = window.open("", "_blank");
   if (!reportWindow) return showPopup("Permita a abertura de janelas pop-up para exportar o estoque em PDF.", "error");
 
@@ -1241,13 +1234,11 @@ inventoryExportPdf?.addEventListener("click", () => {
           * { box-sizing: border-box; }
           body { color: #172033; font: 10px Arial, sans-serif; margin: 0; }
           h1 { font-size: 19px; margin: 0 0 5px; }
-          .summary { color: #526071; margin-bottom: 14px; }
           table { border-collapse: collapse; table-layout: fixed; width: 100%; }
           th, td { border: 1px solid #cbd5e1; overflow-wrap: anywhere; padding: 6px; text-align: left; vertical-align: top; }
           th { background: #eaf0f6; font-size: 9px; }
           tbody tr { break-inside: avoid; }
           .secondary { color: #526071; display: block; font-size: 9px; margin-top: 3px; }
-          .quantity { text-align: center; white-space: nowrap; }
           .print-hint { color: #526071; font-size: 9px; margin-top: 10px; }
           @media screen {
             body { margin: 24px auto; max-width: 1200px; padding: 0 18px; }
@@ -1256,10 +1247,9 @@ inventoryExportPdf?.addEventListener("click", () => {
       </head>
       <body>
         <h1>Relatório de estoque</h1>
-        <div class="summary">${items.length} item(ns) · Gerado em ${safeText(generatedAt)} · Quantidades: disponível / cautelado / total</div>
         <table>
-          <thead><tr><th style="width: 25%">Item / identificação</th><th style="width: 20%">Grupo / local</th><th style="width: 13%">Disponível / cautelado / total</th><th style="width: 12%">Valor unitário</th><th style="width: 30%">Observações</th></tr></thead>
-          <tbody>${rows}</tbody>
+          <thead><tr><th style="width: 28%">Item / identificação</th><th style="width: 22%">Grupo / local</th><th style="width: 28%">Item / identificação</th><th style="width: 22%">Grupo / local</th></tr></thead>
+          <tbody>${rows.join("")}</tbody>
         </table>
         <p class="print-hint">Na janela de impressão, escolha “Salvar como PDF” como destino.</p>
       </body>
