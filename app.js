@@ -983,8 +983,58 @@ const inventoryLoanForm = document.getElementById("inventoryLoanForm");
 const inventoryLoanSearch = document.getElementById("inventoryLoanSearch");
 const inventorySearch = document.getElementById("inventorySearch");
 const inventoryFilterControls = document.getElementById("inventoryFilterControls");
+const inventoryGroups = [
+  "Motor",
+  "Alimentação e combustível",
+  "Elétrica",
+  "Filtros",
+  "Lubrificantes e fluidos",
+  "Freios",
+  "Suspensão e direção",
+  "Transmissão",
+  "Pneus e rodas",
+  "Carroceria e acessórios",
+  "Ferramentas e equipamentos",
+  "Materiais de consumo",
+  "Outros"
+];
+const inventoryGroupAliases = new Map([
+  ["alimentacao", "Alimentação e combustível"],
+  ["eletrica", "Elétrica"],
+  ["filtro lubrificante", "Filtros"],
+  ["motor", "Motor"]
+]);
+const inventoryGroupRules = [
+  ["Filtros", /filt/],
+  ["Freios", /freio|pastilh|lona(s)? de freio|tambor de freio|\bdot\s*4\b|fluido de freio|\bdisco(s)?\b/],
+  ["Pneus e rodas", /pneu|roda|camara de ar|cubos? de roda|rolamento conico|kit borracheiro|kit reparo para pneus/],
+  ["Transmissão", /embreag|cambio|trambulador|cruzeta|diferencial|velocimetro|redutor.*velocidade|\bpeao\b|cabos de velocimetro/],
+  ["Suspensão e direção", /suspens|amortec|bucha|cox|pitman|direcao|munhao|barras? estabilizadoras?|terminal de direcao|hidrovacuo|cross bar cushion|rolamentos? diversos/],
+  ["Alimentação e combustível", /combust|diesel|alimentador|alimentacao|bomba alimentadora|purificador|separador de agua|tanque|abastecimento|bomba de combustivel/],
+  ["Elétrica", /bateria|fusivel|buzina|farol|farois|lanterna|chave de seta|reguladores? de voltagem|eletric|solenoide|sensor|cinta de aterramento|carregador|auxiliar de partida/],
+  ["Lubrificantes e fluidos", /oleo|lubrificante|graxa|aditivo|fluido|agente redutor/],
+  ["Ferramentas e equipamentos", /ferrament|caixa.*oficina|caixa.*chave|extrator|desforcimetro|marreta|macaco|densimetro|retifica|soldagem|calibrador de pneus|multimetro/],
+  ["Materiais de consumo", /tinta|esmalte|thinner|adesivo|bracadeiras? de nylon/],
+  ["Carroceria e acessórios", /porta|macaneta|retrovisor|quebra-sol|cortina|limpador|palheta|trava.*cap|reservatorio de ar|fechadura|descansa-braco/],
+  ["Motor", /motor|correias? dentadas?|tensionador|tensor|bombas? d.?agua|valvula|retentor|mangueira|anel|aneis|cilindro atuador|cabos do acelerador/]
+];
+function inferInventoryGroup(itemName) {
+  const name = normalizeText(itemName);
+  return inventoryGroupRules.find(([, pattern]) => pattern.test(name))?.[0] || "";
+}
+function getInventoryGroupLabel(group, itemName) {
+  const rawGroup = String(group || "").trim();
+  const key = normalizeText(rawGroup);
+  const legacyGroup = inventoryGroupAliases.get(key);
+  const isLegacyGroup = legacyGroup && rawGroup === rawGroup.toLocaleUpperCase("pt-BR");
+  if (isLegacyGroup) return inferInventoryGroup(itemName) || legacyGroup;
+  return inventoryGroups.find((option) => normalizeText(option) === key)
+    || inferInventoryGroup(itemName)
+    || legacyGroup
+    || "Outros";
+}
 const inventoryFilterFields = {
-  group: {label: "Grupo", value: (item) => item.group},
+  group: {label: "Grupo", value: (item) => getInventoryGroupLabel(item.group, item.name)},
   vehicle: {label: "Viatura", value: (item) => item.vehicle},
   location: {label: "Local", value: (item) => item.location || item.code}
 };
@@ -1106,7 +1156,7 @@ function renderInventoryFilterControls() {
 function filterInventoryItems(items) {
   const query = normalizeText(inventorySearch?.value || "");
   return items.filter((item) => {
-    const matchesQuery = normalizeText([item.name, item.group, item.vehicle, item.location || item.code].join(" ")).includes(query);
+    const matchesQuery = normalizeText([item.name, getInventoryGroupLabel(item.group, item.name), item.vehicle, item.location || item.code].join(" ")).includes(query);
     const matchesFilters = inventoryVisibleFilters.every((key) => {
       const selected = inventoryFilterValues[key];
       return !selected || normalizeText(inventoryFilterFields[key].value(item)) === normalizeText(selected);
@@ -1167,7 +1217,7 @@ function renderInventory() {
   const availableItems = items.filter((item) => Number(item.totalQuantity || 0) > Number(item.loanedQuantity || 0));
   const loanQuery = normalizeText(inventoryLoanSearch?.value || "");
   const searchableLoanItems = availableItems.filter((item) => normalizeText([
-    item.name, item.vehicle, item.group, item.location || item.code
+    item.name, item.vehicle, getInventoryGroupLabel(item.group, item.name), item.location || item.code
   ].join(" ")).includes(loanQuery));
   const selectedItemId = inventoryItemSelect.value;
   inventoryItemSelect.innerHTML = searchableLoanItems.length
@@ -1209,7 +1259,7 @@ inventoryExportPdf?.addEventListener("click", () => {
       `Quantidade de entrada ${Number(item.totalQuantity || 0)}`
     ].filter(Boolean).join(" · ");
     const classification = [
-      item.group && `Grupo ${item.group}`,
+      `Grupo ${getInventoryGroupLabel(item.group, item.name)}`,
       (item.location || item.code) && `Local ${item.location || item.code}`
     ].filter(Boolean).join(" · ");
     return `<td><strong>${safeText(formatInventoryItemName(item.name), "ITEM")}</strong><span class="secondary">${safeText(identification)}</span></td>
@@ -1280,7 +1330,7 @@ inventoryItemForm?.addEventListener("submit", async (event) => {
     vehicle: document.getElementById("inventoryItemVehicle").value.trim(),
     group: document.getElementById("inventoryItemGroup").value.trim()
   };
-  if (!name || !Number.isInteger(quantity) || quantity < 1) return showPopup("Informe o item e uma quantidade inteira maior que zero.", "error");
+  if (!name || !fields.group || !Number.isInteger(quantity) || quantity < 1) return showPopup("Informe o item, selecione um grupo e indique uma quantidade inteira maior que zero.", "error");
   const match = state.inventoryItems.find((item) => item.id === inventoryItemForm.dataset.editId);
   const itemRef = match ? ref(db, `inventory/items/${match.id}`) : push(ref(db, "inventory/items"));
   try {
@@ -1349,7 +1399,7 @@ document.getElementById("inventoryQueryPanel")?.addEventListener("click", async 
     const fields = {
       name: formatInventoryItemName(item.name),
       vehicle: item.vehicle || "",
-      group: item.group || "",
+      group: getInventoryGroupLabel(item.group, item.name),
       location: item.location || item.code || ""
     };
     Object.entries(fields).forEach(([name, value]) => {
@@ -1373,7 +1423,7 @@ document.getElementById("inventoryQueryPanel")?.addEventListener("click", async 
   document.getElementById("inventoryItemName").value = formatInventoryItemName(item.name);
   document.getElementById("inventoryItemLocation").value = item.location || item.code || "";
   document.getElementById("inventoryItemVehicle").value = item.vehicle || "";
-  document.getElementById("inventoryItemGroup").value = item.group || "";
+  document.getElementById("inventoryItemGroup").value = getInventoryGroupLabel(item.group, item.name);
   inventoryItemForm.dataset.editId = item.id;
   setInventoryTab("register");
   document.getElementById("inventoryItemQuantity").focus();
@@ -1400,11 +1450,11 @@ inventoryEditForm?.addEventListener("submit", async (event) => {
   const totalQuantity = Number(inventoryEditForm.querySelector('[name="totalQuantity"]').value);
   const fields = {
     vehicle: inventoryEditForm.querySelector('[name="vehicle"]').value.trim(),
-    group: inventoryEditForm.querySelector('[name="group"]').value.trim(),
+    group: inventoryEditForm.querySelector('[name="group"]').value,
     location: inventoryEditForm.querySelector('[name="location"]').value.trim()
   };
-  if (!name || !Number.isInteger(totalQuantity) || totalQuantity < Math.max(1, Number(item.loanedQuantity || 0))) {
-    return showPopup("Informe o nome do item e um saldo total inteiro que não seja menor que a quantidade cautelada.", "error");
+  if (!name || !fields.group || !Number.isInteger(totalQuantity) || totalQuantity < Math.max(1, Number(item.loanedQuantity || 0))) {
+    return showPopup("Informe o nome do item, selecione um grupo e um saldo total inteiro que não seja menor que a quantidade cautelada.", "error");
   }
   try {
     const result = await runTransaction(ref(db, `inventory/items/${itemId}`), (current) => {
