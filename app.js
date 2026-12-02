@@ -972,6 +972,7 @@ function setActiveSection(sectionId) {
 }
 
 const inventoryItemsBody = document.getElementById("inventoryItemsBody");
+const inventoryItemsCards = document.getElementById("inventoryItemsCards");
 const inventoryExportPdf = document.getElementById("inventoryExportPdf");
 const inventoryLoansBody = document.getElementById("inventoryLoansBody");
 const inventoryHistoryBody = document.getElementById("inventoryHistoryBody");
@@ -982,28 +983,13 @@ const inventoryLoanForm = document.getElementById("inventoryLoanForm");
 const inventoryLoanSearch = document.getElementById("inventoryLoanSearch");
 const inventorySearch = document.getElementById("inventorySearch");
 const inventoryFilterControls = document.getElementById("inventoryFilterControls");
-const inventoryFilterSettings = document.getElementById("inventoryFilterSettings");
-const inventoryFilterSettingsPanel = document.getElementById("inventoryFilterSettingsPanel");
 const inventoryFilterFields = {
   group: {label: "Grupo", value: (item) => item.group},
   vehicle: {label: "Viatura", value: (item) => item.vehicle},
-  location: {label: "Prateleira", value: (item) => item.location || item.code},
-  ficha: {label: "Nº ficha", value: (item) => item.ficha},
-  originalCode: {label: "Nº original", value: (item) => item.originalCode},
-  parallelCode: {label: "Nº paralelo", value: (item) => item.parallelCode},
-  simatEx: {label: "SIMATEX", value: (item) => item.simatEx}
+  location: {label: "Local", value: (item) => item.location || item.code}
 };
 const inventoryFilterFieldKeys = Object.keys(inventoryFilterFields);
-function getSavedInventoryFilters() {
-  try {
-    const saved = JSON.parse(localStorage.getItem("pmt.inventory.visibleFilters") || "null");
-    if (Array.isArray(saved)) return saved.filter((key) => inventoryFilterFieldKeys.includes(key));
-  } catch {
-    // Use the standard classifications if browser storage is unavailable.
-  }
-  return ["group", "vehicle", "location"];
-}
-let inventoryVisibleFilters = getSavedInventoryFilters();
+const inventoryVisibleFilters = inventoryFilterFieldKeys;
 const inventoryFilterValues = Object.fromEntries(inventoryFilterFieldKeys.map((key) => [key, ""]));
 const inventoryItemSelect = document.getElementById("inventoryLoanItem");
 const inventorySignatureCanvas = document.getElementById("inventorySignature");
@@ -1120,7 +1106,7 @@ function renderInventoryFilterControls() {
 function filterInventoryItems(items) {
   const query = normalizeText(inventorySearch?.value || "");
   return items.filter((item) => {
-    const matchesQuery = normalizeText([item.name, item.ficha, item.originalCode, item.parallelCode, item.vehicle, item.group, item.location || item.code, item.simatEx].join(" ")).includes(query);
+    const matchesQuery = normalizeText([item.name, item.group, item.vehicle, item.location || item.code].join(" ")).includes(query);
     const matchesFilters = inventoryVisibleFilters.every((key) => {
       const selected = inventoryFilterValues[key];
       return !selected || normalizeText(inventoryFilterFields[key].value(item)) === normalizeText(selected);
@@ -1137,23 +1123,51 @@ function renderInventory() {
   if (inventoryExportPdf) inventoryExportPdf.disabled = !filteredItems.length;
   const hasInventoryFilters = Boolean(inventorySearch?.value)
     || inventoryVisibleFilters.some((key) => inventoryFilterValues[key]);
+  const emptyMessage = hasInventoryFilters ? "Nenhum item encontrado." : "Estoque vazio. Cadastre o primeiro item.";
   inventoryItemsBody.innerHTML = filteredItems.length ? filteredItems.map((item) => {
     const total = Number(item.totalQuantity || 0);
     const loaned = Number(item.loanedQuantity || 0);
     const canDelete = item.loanedQuantity === 0;
     const itemName = formatInventoryItemName(item.name);
-    const details = [item.ficha && `Ficha ${item.ficha}`, item.vehicle, item.group, item.location && `Prateleira ${item.location}`, item.originalCode && `Original ${item.originalCode}`, item.parallelCode && `Paralelo ${item.parallelCode}`, item.simatEx && `SIMATEX ${item.simatEx}`, item.unitPrice && `R$ ${item.unitPrice}`].filter(Boolean).join(" · ");
     const actions = hasPermission("inventoryEdit")
       ? `<div class="flex flex-wrap gap-2"><button type="button" class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-accent shadow-sm transition hover:border-accent hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2" data-inventory-edit="${safeText(item.id, "")}" aria-label="Editar ${safeText(itemName, "ITEM")}">Editar</button><button type="button" class="inline-flex items-center rounded-lg border border-accent bg-accent px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-accent-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2" data-inventory-entry="${safeText(item.id, "")}" aria-label="Registrar entrada para ${safeText(itemName, "ITEM")}">＋ Entrada</button><button type="button" class="inline-flex items-center rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 shadow-sm transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50" data-inventory-delete="${safeText(item.id, "")}" aria-label="Excluir ${safeText(itemName, "ITEM")}" title="${canDelete ? "Excluir item" : loaned ? "Devolva as unidades cauteladas antes de excluir" : "Saldo cautelado inválido"}"${canDelete ? "" : " disabled"}>Excluir</button></div>`
       : "—";
-    return `<tr class="border-b border-slate-100"><td class="px-2 py-3"><span class="font-medium">${safeText(itemName, "ITEM")}</span><span class="block text-xs text-slate-500">${safeText(details, "Local não informado")}</span></td><td class="px-2 py-3">${Math.max(0, total - loaned)}</td><td class="px-2 py-3">${loaned}</td><td class="px-2 py-3">${total}</td><td class="px-2 py-3">${actions}</td></tr>`;
-  }).join("") : `<tr><td colspan="5" class="px-2 py-6 text-center text-slate-500">${hasInventoryFilters ? "Nenhum item encontrado." : "Estoque vazio. Cadastre o primeiro item."}</td></tr>`;
+    const location = item.location || item.code;
+    return `<tr class="border-b border-slate-100"><td class="px-2 py-3"><span class="font-medium">${safeText(itemName, "ITEM")}</span><span class="block text-xs text-slate-500">${safeText(location, "Local não informado")}</span></td><td class="px-2 py-3">${total}</td><td class="px-2 py-3">${actions}</td></tr>`;
+  }).join("") : `<tr><td colspan="3" class="px-2 py-6 text-center text-slate-500">${emptyMessage}</td></tr>`;
+  inventoryItemsCards.innerHTML = filteredItems.length ? filteredItems.map((item) => {
+    const total = Number(item.totalQuantity || 0);
+    const loaned = Number(item.loanedQuantity || 0);
+    const canDelete = item.loanedQuantity === 0;
+    const itemName = formatInventoryItemName(item.name);
+    const location = item.location || item.code;
+    const actions = hasPermission("inventoryEdit")
+      ? `<div class="flex items-center gap-2">
+          <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-300 bg-white text-accent shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" data-inventory-edit="${safeText(item.id, "")}" aria-label="Editar ${safeText(itemName, "ITEM")}" title="Editar item"><i data-lucide="pencil" class="h-4 w-4" aria-hidden="true"></i></button>
+          <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-accent bg-accent text-white shadow-sm hover:bg-accent-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" data-inventory-entry="${safeText(item.id, "")}" aria-label="Registrar entrada para ${safeText(itemName, "ITEM")}" title="Registrar entrada"><i data-lucide="plus" class="h-4 w-4" aria-hidden="true"></i></button>
+          <button type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-50" data-inventory-delete="${safeText(item.id, "")}" aria-label="Excluir ${safeText(itemName, "ITEM")}" title="${canDelete ? "Excluir item" : loaned ? "Devolva as unidades cauteladas antes de excluir" : "Saldo cautelado inválido"}"${canDelete ? "" : " disabled"}><i data-lucide="trash-2" class="h-4 w-4" aria-hidden="true"></i></button>
+        </div>`
+      : "";
+    return `<article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div class="flex items-start justify-between gap-4">
+        <div class="min-w-0">
+          <h4 class="truncate text-sm font-semibold text-slate-900">${safeText(itemName, "ITEM")}</h4>
+          <p class="mt-1 truncate text-sm text-slate-500">${safeText(location, "Local não informado")}</p>
+        </div>
+        <div class="shrink-0 text-right">
+          <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Total</p>
+          <p class="mt-0.5 text-xl font-semibold leading-6 text-accent">${total}</p>
+        </div>
+      </div>
+      ${actions ? `<div class="mt-3 flex justify-end border-t border-slate-100 pt-3">${actions}</div>` : ""}
+    </article>`;
+  }).join("") : `<p class="rounded-xl border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500">${emptyMessage}</p>`;
+  refreshIcons();
 
   const availableItems = items.filter((item) => Number(item.totalQuantity || 0) > Number(item.loanedQuantity || 0));
   const loanQuery = normalizeText(inventoryLoanSearch?.value || "");
   const searchableLoanItems = availableItems.filter((item) => normalizeText([
-    item.name, item.ficha, item.originalCode, item.parallelCode, item.vehicle,
-    item.group, item.location || item.code, item.simatEx
+    item.name, item.vehicle, item.group, item.location || item.code
   ].join(" ")).includes(loanQuery));
   const selectedItemId = inventoryItemSelect.value;
   inventoryItemSelect.innerHTML = searchableLoanItems.length
@@ -1163,16 +1177,6 @@ function renderInventory() {
   inventoryItemSelect.disabled = !searchableLoanItems.length;
   const loanSubmit = inventoryLoanForm?.querySelector('button[type="submit"]');
   if (loanSubmit) loanSubmit.disabled = !searchableLoanItems.length;
-  const writeOffSelect = document.getElementById("inventoryWriteOffItem");
-  const selectedWriteOffId = writeOffSelect?.value;
-  if (writeOffSelect) {
-    writeOffSelect.innerHTML = availableItems.length
-      ? availableItems.map((item) => `<option value="${safeText(item.id, "")}">${safeText(formatInventoryItemName(item.name), "ITEM")} · ${Number(item.totalQuantity || 0) - Number(item.loanedQuantity || 0)} disponível(is)</option>`).join("")
-      : `<option value="">Nenhum item disponível</option>`;
-    if (availableItems.some((item) => item.id === selectedWriteOffId)) writeOffSelect.value = selectedWriteOffId;
-    writeOffSelect.disabled = !availableItems.length;
-    document.querySelector('#inventoryWriteOffForm button[type="submit"]').disabled = !availableItems.length;
-  }
 
   inventoryLoansBody.innerHTML = openLoans.length ? openLoans.map((loan) => {
     const signature = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(loan.signatureData || "")
@@ -1201,17 +1205,14 @@ inventoryExportPdf?.addEventListener("click", () => {
 
   const itemCells = (item) => {
     const identification = [
-      item.ficha && `Ficha: ${item.ficha}`,
-      item.vehicle && `Viatura: ${item.vehicle}`,
-      item.originalCode && `Original: ${item.originalCode}`,
-      item.parallelCode && `Paralelo: ${item.parallelCode}`,
-      item.simatEx && `SIMATEX: ${item.simatEx}`
+      item.vehicle && `Viatura ${item.vehicle}`,
+      `Quantidade de entrada ${Number(item.totalQuantity || 0)}`
     ].filter(Boolean).join(" · ");
     const classification = [
-      item.group && `Grupo: ${item.group}`,
-      (item.location || item.code) && `Local: ${item.location || item.code}`
+      item.group && `Grupo ${item.group}`,
+      (item.location || item.code) && `Local ${item.location || item.code}`
     ].filter(Boolean).join(" · ");
-    return `<td><strong>${safeText(formatInventoryItemName(item.name), "ITEM")}</strong>${identification ? `<span class="secondary">${safeText(identification)}</span>` : ""}</td>
+    return `<td><strong>${safeText(formatInventoryItemName(item.name), "ITEM")}</strong><span class="secondary">${safeText(identification)}</span></td>
       <td>${safeText(classification)}</td>`;
   };
   const rows = [];
@@ -1260,22 +1261,6 @@ inventoryExportPdf?.addEventListener("click", () => {
 document.getElementById("clearInventorySignature")?.addEventListener("click", () => inventorySignaturePad?.clear());
 inventorySearch?.addEventListener("input", renderInventory);
 inventoryLoanSearch?.addEventListener("input", renderInventory);
-inventoryFilterSettings?.addEventListener("click", () => {
-  const expanded = inventoryFilterSettings.getAttribute("aria-expanded") === "true";
-  inventoryFilterSettings.setAttribute("aria-expanded", String(!expanded));
-  inventoryFilterSettingsPanel?.classList.toggle("hidden", expanded);
-});
-document.querySelectorAll("[data-inventory-filter-toggle]").forEach((checkbox) => {
-  checkbox.checked = inventoryVisibleFilters.includes(checkbox.dataset.inventoryFilterToggle);
-  checkbox.addEventListener("change", () => {
-    const key = checkbox.dataset.inventoryFilterToggle;
-    inventoryVisibleFilters = checkbox.checked
-      ? [...new Set([...inventoryVisibleFilters, key])]
-      : inventoryVisibleFilters.filter((visibleKey) => visibleKey !== key);
-    try { localStorage.setItem("pmt.inventory.visibleFilters", JSON.stringify(inventoryVisibleFilters)); } catch {}
-    renderInventory();
-  });
-});
 inventoryFilterControls?.addEventListener("change", (event) => {
   const select = event.target.closest("[data-inventory-filter-value]");
   if (!select) return;
@@ -1291,15 +1276,9 @@ inventoryItemForm?.addEventListener("submit", async (event) => {
   const name = formatInventoryItemName(document.getElementById("inventoryItemName").value.trim());
   const location = document.getElementById("inventoryItemLocation").value.trim();
   const quantity = Number(document.getElementById("inventoryItemQuantity").value);
-  const notes = document.getElementById("inventoryItemNotes").value.trim();
   const fields = {
-    ficha: document.getElementById("inventoryItemFicha").value.trim(),
-    originalCode: document.getElementById("inventoryItemOriginal").value.trim(),
-    parallelCode: document.getElementById("inventoryItemParallel").value.trim(),
     vehicle: document.getElementById("inventoryItemVehicle").value.trim(),
-    group: document.getElementById("inventoryItemGroup").value.trim(),
-    simatEx: document.getElementById("inventoryItemSimatEx").value.trim(),
-    unitPrice: document.getElementById("inventoryItemUnitPrice").value.trim()
+    group: document.getElementById("inventoryItemGroup").value.trim()
   };
   if (!name || !Number.isInteger(quantity) || quantity < 1) return showPopup("Informe o item e uma quantidade inteira maior que zero.", "error");
   const match = state.inventoryItems.find((item) => item.id === inventoryItemForm.dataset.editId);
@@ -1312,7 +1291,6 @@ inventoryItemForm?.addEventListener("submit", async (event) => {
         ...(current || {}),
         name,
         location: location || current?.location || current?.code || "",
-        notes: notes || current?.notes || "",
         ...fields,
         totalQuantity: Number(current?.totalQuantity || 0) + quantity,
         loanedQuantity: Number(current?.loanedQuantity || 0),
@@ -1320,6 +1298,12 @@ inventoryItemForm?.addEventListener("submit", async (event) => {
         updatedAt: now
       };
       delete updatedItem.code;
+      delete updatedItem.ficha;
+      delete updatedItem.originalCode;
+      delete updatedItem.parallelCode;
+      delete updatedItem.simatEx;
+      delete updatedItem.unitPrice;
+      delete updatedItem.notes;
       return updatedItem;
     });
     if (!result.committed) return showPopup("O item foi alterado. Atualize a tela e tente novamente.", "error");
@@ -1332,31 +1316,7 @@ inventoryItemForm?.addEventListener("submit", async (event) => {
   }
 });
 
-document.getElementById("inventoryWriteOffForm")?.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  if (!requirePermission("inventoryEdit")) return;
-  const form = event.currentTarget;
-  const itemId = document.getElementById("inventoryWriteOffItem").value;
-  const quantity = Number(document.getElementById("inventoryWriteOffQuantity").value);
-  const item = state.inventoryItems.find((entry) => entry.id === itemId);
-  if (!item || !Number.isInteger(quantity) || quantity < 1) return showPopup("Confira o item e a quantidade da baixa.", "error");
-  if (!await confirmPopup(`Baixar ${quantity} unidade(s) de ${formatInventoryItemName(item.name)}?`)) return;
-  const itemRef = ref(db, `inventory/items/${itemId}`);
-  try {
-    const result = await runTransaction(itemRef, (current) => {
-      if (!current || Number(current.totalQuantity || 0) - Number(current.loanedQuantity || 0) < quantity) return;
-      return { ...current, totalQuantity: Number(current.totalQuantity || 0) - quantity, updatedAt: Date.now() };
-    });
-    if (!result.committed) return showPopup("Não há saldo disponível suficiente para a baixa.", "error");
-    form.reset();
-    document.getElementById("inventoryWriteOffQuantity").value = "1";
-    showPopup("Baixa registrada no estoque.", "success");
-  } catch (error) {
-    showPopup(`Não foi possível registrar a baixa: ${error.message}`, "error");
-  }
-});
-
-inventoryItemsBody?.addEventListener("click", async (event) => {
+document.getElementById("inventoryQueryPanel")?.addEventListener("click", async (event) => {
   const deleteButton = event.target.closest("[data-inventory-delete]");
   if (deleteButton) {
     if (!requirePermission("inventoryEdit")) return;
@@ -1388,15 +1348,9 @@ inventoryItemsBody?.addEventListener("click", async (event) => {
     if (!item || !inventoryEditModal || !inventoryEditForm) return;
     const fields = {
       name: formatInventoryItemName(item.name),
-      ficha: item.ficha || "",
       vehicle: item.vehicle || "",
-      originalCode: item.originalCode || "",
-      parallelCode: item.parallelCode || "",
       group: item.group || "",
-      simatEx: item.simatEx || "",
-      location: item.location || item.code || "",
-      unitPrice: item.unitPrice || "",
-      notes: item.notes || ""
+      location: item.location || item.code || ""
     };
     Object.entries(fields).forEach(([name, value]) => {
       inventoryEditForm.querySelector(`[name="${name}"]`).value = value;
@@ -1418,14 +1372,8 @@ inventoryItemsBody?.addEventListener("click", async (event) => {
   if (!item) return;
   document.getElementById("inventoryItemName").value = formatInventoryItemName(item.name);
   document.getElementById("inventoryItemLocation").value = item.location || item.code || "";
-  document.getElementById("inventoryItemNotes").value = item.notes || "";
-  document.getElementById("inventoryItemFicha").value = item.ficha || "";
-  document.getElementById("inventoryItemOriginal").value = item.originalCode || "";
-  document.getElementById("inventoryItemParallel").value = item.parallelCode || "";
   document.getElementById("inventoryItemVehicle").value = item.vehicle || "";
   document.getElementById("inventoryItemGroup").value = item.group || "";
-  document.getElementById("inventoryItemSimatEx").value = item.simatEx || "";
-  document.getElementById("inventoryItemUnitPrice").value = item.unitPrice || "";
   inventoryItemForm.dataset.editId = item.id;
   setInventoryTab("register");
   document.getElementById("inventoryItemQuantity").focus();
@@ -1451,15 +1399,9 @@ inventoryEditForm?.addEventListener("submit", async (event) => {
   const name = formatInventoryItemName(inventoryEditForm.querySelector('[name="name"]').value.trim());
   const totalQuantity = Number(inventoryEditForm.querySelector('[name="totalQuantity"]').value);
   const fields = {
-    ficha: inventoryEditForm.querySelector('[name="ficha"]').value.trim(),
     vehicle: inventoryEditForm.querySelector('[name="vehicle"]').value.trim(),
-    originalCode: inventoryEditForm.querySelector('[name="originalCode"]').value.trim(),
-    parallelCode: inventoryEditForm.querySelector('[name="parallelCode"]').value.trim(),
     group: inventoryEditForm.querySelector('[name="group"]').value.trim(),
-    simatEx: inventoryEditForm.querySelector('[name="simatEx"]').value.trim(),
-    location: inventoryEditForm.querySelector('[name="location"]').value.trim(),
-    unitPrice: inventoryEditForm.querySelector('[name="unitPrice"]').value.trim(),
-    notes: inventoryEditForm.querySelector('[name="notes"]').value.trim()
+    location: inventoryEditForm.querySelector('[name="location"]').value.trim()
   };
   if (!name || !Number.isInteger(totalQuantity) || totalQuantity < Math.max(1, Number(item.loanedQuantity || 0))) {
     return showPopup("Informe o nome do item e um saldo total inteiro que não seja menor que a quantidade cautelada.", "error");
@@ -1476,6 +1418,12 @@ inventoryEditForm?.addEventListener("submit", async (event) => {
         updatedAt: Date.now()
       };
       delete updatedItem.code;
+      delete updatedItem.ficha;
+      delete updatedItem.originalCode;
+      delete updatedItem.parallelCode;
+      delete updatedItem.simatEx;
+      delete updatedItem.unitPrice;
+      delete updatedItem.notes;
       return updatedItem;
     });
     if (!result.committed) return showPopup("A quantidade cautelada foi alterada. Atualize o item e tente novamente.", "error");
