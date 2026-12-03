@@ -1144,6 +1144,625 @@
       display: none;
     }
 
+    #sidebar {
+      display: flex;
+      flex-direction: column;
+    }
+
+    #sidebar > nav {
+      flex: 1 1 auto;
+      overflow-y: auto;
+    }
+
+    .nav-group-toggle {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      justify-content: space-between;
+      border-radius: 6px;
+      padding: 0.35rem 0.75rem;
+      color: #8e8e93;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .nav-group-toggle:hover {
+      color: #48484a;
+    }
+
+    .nav-group-chevron {
+      height: 0.85rem;
+      width: 0.85rem;
+      transition: transform 150ms ease;
+    }
+
+    .nav-group-toggle[aria-expanded="false"] .nav-group-chevron {
+      transform: rotate(-90deg);
+    }
+
+    .nav-group-items {
+      display: grid;
+      gap: 0.125rem;
+      margin-top: 0.125rem;
+    }
+
+    .nav-group-toggle[aria-expanded="false"] + .nav-group-items {
+      display: none;
+    }
+
+    .nav-group-items .nav-item {
+      padding-left: 1rem;
+    }
+
+    html[data-theme="dark"] .nav-group-toggle:hover {
+      color: #f2f2f7;
+    }
+
+    /* Escalas: controles acima, grade ocupando toda a largura. */
+    .scale-toolbar {
+      display: grid;
+      gap: 1rem;
+      grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+      align-items: end;
+    }
+
+    .scale-toolbar-block {
+      display: grid;
+      gap: 0.35rem;
+      min-width: 0;
+    }
+
+    .scale-toolbar-title {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .scale-toolbar-title [data-lucide] {
+      height: 0.9rem;
+      width: 0.9rem;
+    }
+
+    .scale-inline-form {
+      display: flex;
+      gap: 0.5rem;
+      min-width: 0;
+    }
+
+    .scale-inline-form > input,
+    .scale-inline-form > select {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .scale-inline-form > button {
+      flex: 0 0 auto;
+      white-space: nowrap;
+    }
+
+    .scale-board {
+      min-height: calc(100vh - 20rem);
+    }
+
+    .subtle-filter {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      border-bottom: 1px solid transparent;
+      color: #8e8e93;
+      transition: border-color 150ms ease;
+    }
+
+    .subtle-filter:focus-within,
+    .subtle-filter:hover {
+      border-bottom-color: #c7c7cc;
+    }
+
+    .subtle-filter [data-lucide] {
+      height: 0.85rem;
+      width: 0.85rem;
+      flex: 0 0 auto;
+    }
+
+    .subtle-filter input,
+    .subtle-filter input:focus {
+      width: 12rem;
+      border: 0 !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      padding: 0.25rem 0;
+      font-size: 0.8rem;
+    }
+
+    html[data-theme="dark"] .subtle-filter input,
+    html[data-theme="dark"] .subtle-filter input:focus {
+      background: transparent !important;
+    }
+
+    /* Escala no celular: visão por dia */
+    .segmented.scale-view-switch {
+      display: none;
+    }
+
+    .scale-day-strip {
+      display: flex;
+      gap: 0.4rem;
+      overflow-x: auto;
+      padding: 0.15rem 0.1rem 0.6rem;
+      scroll-snap-type: x proximity;
+      scrollbar-width: none;
+    }
+
+    .scale-day-strip::-webkit-scrollbar {
+      display: none;
+    }
+
+    .scale-day-chip {
+      display: flex;
+      min-width: 3.6rem;
+      flex: 0 0 auto;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.05rem;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #ffffff;
+      padding: 0.45rem 0.3rem;
+      color: #48484a;
+      scroll-snap-align: center;
+    }
+
+    .scale-day-chip .chip-weekday {
+      font-size: 0.68rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .scale-day-chip .chip-day {
+      font-size: 1.15rem;
+      font-weight: 700;
+      line-height: 1.2;
+      color: #1c1c1e;
+    }
+
+    .scale-day-chip .chip-month {
+      font-size: 0.62rem;
+      color: #8e8e93;
+      text-transform: lowercase;
+    }
+
+    .scale-day-chip[data-scale-type="red"] {
+      border-color: #fecdd3;
+      background: #fff1f2;
+      color: #be123c;
+    }
+
+    .scale-day-chip[data-scale-type="red"] .chip-day {
+      color: #be123c;
+    }
+
+    .scale-day-chip.is-today {
+      box-shadow: inset 0 -3px 0 #2563eb;
+    }
+
+    .scale-day-chip.is-selected {
+      border-color: #1c1c1e;
+      background: #1c1c1e;
+      color: #ffffff;
+    }
+
+    .scale-day-chip.is-selected .chip-day,
+    .scale-day-chip.is-selected .chip-month {
+      color: #ffffff;
+    }
+
+    .scale-day-chip.is-selected[data-scale-type="red"] {
+      border-color: #be123c;
+      background: #be123c;
+    }
+
+    .scale-day-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin: 0.35rem 0 0.75rem;
+    }
+
+    .scale-day-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #1c1c1e;
+    }
+
+    .scale-day-strip {
+      position: relative;
+    }
+
+    .scale-type-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      border-radius: 999px;
+      padding: 0.3rem 0.7rem;
+      font-size: 0.78rem;
+      font-weight: 700;
+      white-space: nowrap;
+      background: #e5e5ea;
+      color: #1c1c1e;
+    }
+
+    .scale-type-badge[data-scale-type="red"] {
+      background: #ffe4e6;
+      color: #be123c;
+    }
+
+    .scale-type-badge [data-lucide] {
+      height: 0.85rem;
+      width: 0.85rem;
+    }
+
+    .scale-member-list {
+      display: grid;
+      gap: 0.5rem;
+    }
+
+    .scale-member-card {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #ffffff;
+      padding: 0.75rem 0.85rem;
+      text-align: left;
+    }
+
+    .scale-member-card .member-name {
+      display: block;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #1c1c1e;
+    }
+
+    .scale-member-card .member-meta {
+      display: block;
+      font-size: 0.75rem;
+      color: #8e8e93;
+    }
+
+    .scale-member-status {
+      display: flex;
+      min-width: 4.5rem;
+      flex-direction: column;
+      align-items: center;
+      border-radius: 8px;
+      background: #f2f2f7;
+      padding: 0.35rem 0.6rem;
+      color: #48484a;
+    }
+
+    .scale-member-status .status-number {
+      font-size: 1.15rem;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    .scale-member-status .status-label {
+      font-size: 0.65rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .scale-member-card.is-service {
+      border-color: #059669;
+      background: #ecfdf5;
+    }
+
+    .scale-member-card.is-service .scale-member-status {
+      background: #059669;
+      color: #ffffff;
+    }
+
+    html[data-theme="dark"] .scale-day-chip,
+    html[data-theme="dark"] .scale-member-card {
+      background: #2c2c2e;
+      border-color: #48484a;
+      color: #d1d1d6;
+    }
+
+    html[data-theme="dark"] .scale-day-chip .chip-day,
+    html[data-theme="dark"] .scale-day-title,
+    html[data-theme="dark"] .scale-member-card .member-name {
+      color: #f2f2f7;
+    }
+
+    html[data-theme="dark"] .scale-day-chip[data-scale-type="red"] {
+      background: #3b1d22;
+      border-color: #7f1d1d;
+      color: #fda4af;
+    }
+
+    html[data-theme="dark"] .scale-day-chip[data-scale-type="red"] .chip-day {
+      color: #fda4af;
+    }
+
+    html[data-theme="dark"] .scale-day-chip.is-selected {
+      background: #f2f2f7;
+      border-color: #f2f2f7;
+      color: #1c1c1e;
+    }
+
+    html[data-theme="dark"] .scale-day-chip.is-selected .chip-day,
+    html[data-theme="dark"] .scale-day-chip.is-selected .chip-month {
+      color: #1c1c1e;
+    }
+
+    html[data-theme="dark"] .scale-type-badge { background: #3a3a3c; color: #f2f2f7; }
+    html[data-theme="dark"] .scale-type-badge[data-scale-type="red"] { background: #4c0519; color: #fecdd3; }
+    html[data-theme="dark"] .scale-member-status { background: #3a3a3c; color: #d1d1d6; }
+    html[data-theme="dark"] .scale-member-card.is-service { background: #064e3b; border-color: #059669; }
+
+    @media (max-width: 767px) {
+      .segmented.scale-view-switch {
+        display: inline-flex;
+      }
+
+      .scale-board-tools {
+        width: 100%;
+      }
+
+      .scale-board-tools .subtle-filter {
+        flex: 1 1 8rem;
+      }
+
+      .scale-board-tools .subtle-filter input {
+        width: 100%;
+      }
+
+      #scale .scale-legend {
+        display: none;
+      }
+
+      #scale .scale-board {
+        min-height: 0;
+        padding: 0.85rem;
+      }
+    }
+
+    .scale-day-toggle {
+      display: block;
+      width: 100%;
+      border-radius: 6px;
+      padding: 0.1rem 0;
+      cursor: pointer;
+      transition: background 120ms ease, box-shadow 120ms ease;
+    }
+
+    .scale-day-toggle:hover {
+      background: rgb(255 255 255 / 0.7);
+      box-shadow: inset 0 0 0 1px #c7c7cc;
+    }
+
+    .scale-day-header.scale-day-changed {
+      box-shadow: inset 0 3px 0 #e11d48;
+    }
+
+    .scale-day-header.scale-day-changed[data-scale-type="black"] {
+      box-shadow: inset 0 3px 0 #3a3a3c;
+    }
+
+    html[data-theme="dark"] .scale-day-toggle:hover {
+      background: rgb(255 255 255 / 0.08);
+      box-shadow: inset 0 0 0 1px #636366;
+    }
+
+    #maintenanceGrid {
+      display: block;
+      max-width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #ffffff;
+      overscroll-behavior-x: contain;
+    }
+
+    #maintenanceGrid table {
+      width: max-content;
+      min-width: max-content;
+    }
+
+    .maintenance-period-header {
+      min-width: 5.5rem;
+      background: #f2f2f7;
+      vertical-align: top;
+    }
+
+    .maintenance-period-header.scale-today {
+      background: #dbeafe;
+      box-shadow: inset 0 -3px 0 #2563eb;
+    }
+
+    html[data-theme="dark"] #maintenanceGrid {
+      background: #1c1c1e !important;
+    }
+
+    html[data-theme="dark"] .maintenance-period-header {
+      background: #2c2c2e !important;
+    }
+
+    .segmented {
+      display: inline-flex;
+      gap: 0.25rem;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #f2f2f7;
+      padding: 0.2rem;
+    }
+
+    .segmented button {
+      border-radius: 6px;
+      padding: 0.4rem 0.85rem;
+      color: #48484a;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .segmented button[aria-pressed="true"] {
+      background: #ffffff;
+      color: #1c1c1e;
+      box-shadow: 0 1px 2px rgb(28 28 30 / 0.12);
+    }
+
+    html[data-theme="dark"] .segmented {
+      background: #2c2c2e;
+    }
+
+    html[data-theme="dark"] .segmented button {
+      color: #c7c7cc;
+    }
+
+    html[data-theme="dark"] .segmented button[aria-pressed="true"] {
+      background: #48484a;
+      color: #f2f2f7;
+    }
+
+    .maintenance-cell {
+      display: flex;
+      min-height: 2.75rem;
+      width: 100%;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.1rem;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      transition: background 120ms ease;
+    }
+
+    button.maintenance-cell:hover {
+      background: #f3f4f6;
+    }
+
+    .maintenance-cell[data-status="feita"] {
+      border: 1px solid #059669;
+      background: #d1fae5;
+      color: #065f46;
+    }
+
+    .maintenance-cell[data-status="agendada"] {
+      border: 1px solid #2563eb;
+      background: #dbeafe;
+      color: #1e40af;
+    }
+
+    .maintenance-cell[data-status="pendente"] {
+      border: 1px dashed #d97706;
+      background: #fffbeb;
+      color: #92400e;
+    }
+
+    .maintenance-cell[data-status="atrasada"] {
+      border: 1px solid #fca5a5;
+      background: #fef2f2;
+      color: #b91c1c;
+    }
+
+    .maintenance-cell[data-status="vazia"] {
+      color: #aeaeb2;
+    }
+
+    html[data-theme="dark"] .maintenance-cell[data-status="feita"] { background: #064e3b; color: #d1fae5; }
+    html[data-theme="dark"] .maintenance-cell[data-status="agendada"] { background: #1e3a8a; color: #dbeafe; }
+    html[data-theme="dark"] .maintenance-cell[data-status="pendente"] { background: #451a03; color: #fde68a; }
+    html[data-theme="dark"] .maintenance-cell[data-status="atrasada"] { background: #450a0a; color: #fecaca; }
+
+    .maintenance-driver-row th {
+      background: #f2f2f7 !important;
+      font-size: 0.78rem;
+    }
+
+    html[data-theme="dark"] .maintenance-driver-row th {
+      background: #2c2c2e !important;
+    }
+
+    .assignment-vehicle-list {
+      display: grid;
+      gap: 0.35rem;
+      max-height: 12rem;
+      overflow-y: auto;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 0.5rem;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      padding: 0.1rem 0.55rem;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #48484a;
+      background: #ffffff;
+      white-space: nowrap;
+    }
+
+    .chip[data-kind="consumivel"] {
+      border-color: #fcd34d;
+      background: #fffbeb;
+      color: #92400e;
+    }
+
+    .chip[data-kind="permanente"] {
+      border-color: #93c5fd;
+      background: #eff6ff;
+      color: #1e40af;
+    }
+
+    .chip[data-kind="blindado"] {
+      border-color: #a1a1aa;
+      background: #3a3a3c;
+      color: #ffffff;
+    }
+
+    html[data-theme="dark"] .chip { background: #2c2c2e; color: #d1d1d6; }
+    html[data-theme="dark"] .chip[data-kind="consumivel"] { background: #451a03; color: #fde68a; }
+    html[data-theme="dark"] .chip[data-kind="permanente"] { background: #1e3a8a; color: #dbeafe; }
+    html[data-theme="dark"] .chip[data-kind="blindado"] { background: #d1d1d6; color: #1c1c1e; }
+
+    .loan-type-option {
+      display: flex;
+      cursor: pointer;
+      align-items: flex-start;
+      gap: 0.6rem;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 0.65rem 0.75rem;
+    }
+
+    .loan-type-option:has(input:checked) {
+      border-color: #3a3a3c;
+      box-shadow: inset 0 0 0 1px #3a3a3c;
+    }
+
+    html[data-theme="dark"] .loan-type-option:has(input:checked) {
+      border-color: #d1d1d6;
+      box-shadow: inset 0 0 0 1px #d1d1d6;
+    }
+
     .tippy-box[data-theme~="pmt"] {
       border: 1px solid rgb(255 255 255 / 0.12);
       border-radius: 6px;
@@ -1268,9 +1887,7 @@
       </div>
 
       <div>
-        <h2 id="authTitle" class="text-2xl font-semibold text-slate-900">Entrar no sistema</h2>
-        <p id="authSubtitle" class="mt-1 text-sm text-slate-500">Use as credenciais fornecidas pelo administrador.</p>
-      </div>
+        <h2 id="authTitle" class="text-2xl font-semibold text-slate-900">Entrar no sistema</h2>      </div>
 
       <form id="authForm" class="mt-6 space-y-4">
         <div>
@@ -1308,56 +1925,107 @@
           </div>
         </div>
       </div>
-      <nav class="px-4 py-4 space-y-1">
-        <button class="nav-item" data-target="dashboard" data-title="Dashboard">
-          <i data-lucide="layout-dashboard" aria-hidden="true"></i>
-          Dashboard
-        </button>
-        <button class="nav-item" data-target="search" data-title="Pesquisa geral">
-          <i data-lucide="search" aria-hidden="true"></i>
-          Pesquisa geral
-        </button>
-        <button class="nav-item" data-target="vehicles" data-title="Veículos">
-          <i data-lucide="truck" aria-hidden="true"></i>
-          Veículos
-        </button>
-        <button class="nav-item" data-target="drivers" data-title="Condutores">
-          <i data-lucide="id-card" aria-hidden="true"></i>
-          Condutores
-        </button>
-
-        <button class="nav-item" data-target="missions" data-title="Missões">
-          <i data-lucide="clipboard-list" aria-hidden="true"></i>
-          Missões
-        </button>
-        <button class="nav-item" data-target="monthlyCalendar" data-title="Calendário">
-          <i data-lucide="calendar-days" aria-hidden="true"></i>
-          Calendário do mês
-        </button>
-        <button class="nav-item" data-target="workOrders" data-title="Operações">
-          <i data-lucide="route" aria-hidden="true"></i>
-          Operações
-        </button>
-        <button class="nav-item" data-target="scale" data-title="Escala">
-          <i data-lucide="calendar-range" aria-hidden="true"></i>
-          Escala
-        </button>
-        <button class="nav-item" data-target="inventory" data-title="Estoque">
-          <i data-lucide="boxes" aria-hidden="true"></i>
-          Estoque
-        </button>
-        <button class="nav-item" data-target="cautela" data-title="Cautela">
-          <i data-lucide="clipboard-signature" aria-hidden="true"></i>
-          Cautela
-        </button>
-        <button id="usersNavItem" class="nav-item hidden" data-target="users" data-title="Usuários">
-          <i data-lucide="users" aria-hidden="true"></i>
-          Usuários
-        </button>
-        <button class="nav-item" data-target="account" data-title="Minha conta">
-          <i data-lucide="key-round" aria-hidden="true"></i>
-          Minha conta
-        </button>
+      <nav class="px-3 py-4 space-y-2" aria-label="Navegação principal">
+        <div class="nav-group" data-nav-group="overview">
+          <button type="button" class="nav-group-toggle" aria-expanded="true">
+            <span>Visão geral</span>
+            <i data-lucide="chevron-down" class="nav-group-chevron" aria-hidden="true"></i>
+          </button>
+          <div class="nav-group-items">
+            <button class="nav-item" data-target="dashboard" data-title="Dashboard">
+              <i data-lucide="layout-dashboard" aria-hidden="true"></i>
+              Dashboard
+            </button>
+            <button class="nav-item" data-target="search" data-title="Pesquisa geral">
+              <i data-lucide="search" aria-hidden="true"></i>
+              Pesquisa geral
+            </button>
+          </div>
+        </div>
+        <div class="nav-group" data-nav-group="fleet">
+          <button type="button" class="nav-group-toggle" aria-expanded="true">
+            <span>Frota</span>
+            <i data-lucide="chevron-down" class="nav-group-chevron" aria-hidden="true"></i>
+          </button>
+          <div class="nav-group-items">
+            <button class="nav-item" data-target="vehicles" data-title="Veículos">
+              <i data-lucide="truck" aria-hidden="true"></i>
+              Veículos
+            </button>
+            <button class="nav-item" data-target="drivers" data-title="Condutores">
+              <i data-lucide="id-card" aria-hidden="true"></i>
+              Condutores
+            </button>
+          </div>
+        </div>
+        <div class="nav-group" data-nav-group="operations">
+          <button type="button" class="nav-group-toggle" aria-expanded="true">
+            <span>Operações</span>
+            <i data-lucide="chevron-down" class="nav-group-chevron" aria-hidden="true"></i>
+          </button>
+          <div class="nav-group-items">
+            <button class="nav-item" data-target="missions" data-title="Missões">
+              <i data-lucide="clipboard-list" aria-hidden="true"></i>
+              Missões
+            </button>
+            <button class="nav-item" data-target="monthlyCalendar" data-title="Calendário">
+              <i data-lucide="calendar-days" aria-hidden="true"></i>
+              Calendário do mês
+            </button>
+            <button class="nav-item" data-target="workOrders" data-title="Operações">
+              <i data-lucide="route" aria-hidden="true"></i>
+              Operações em andamento
+            </button>
+          </div>
+        </div>
+        <div class="nav-group" data-nav-group="scales">
+          <button type="button" class="nav-group-toggle" aria-expanded="true">
+            <span>Escalas</span>
+            <i data-lucide="chevron-down" class="nav-group-chevron" aria-hidden="true"></i>
+          </button>
+          <div class="nav-group-items">
+            <button class="nav-item" data-target="scale" data-title="Escala de serviço">
+              <i data-lucide="calendar-range" aria-hidden="true"></i>
+              Escala de serviço
+            </button>
+            <button class="nav-item" data-target="maintenance" data-title="Escala de manutenção">
+              <i data-lucide="wrench" aria-hidden="true"></i>
+              Escala de manutenção
+            </button>
+          </div>
+        </div>
+        <div class="nav-group" data-nav-group="material">
+          <button type="button" class="nav-group-toggle" aria-expanded="true">
+            <span>Material</span>
+            <i data-lucide="chevron-down" class="nav-group-chevron" aria-hidden="true"></i>
+          </button>
+          <div class="nav-group-items">
+            <button class="nav-item" data-target="inventory" data-title="Estoque">
+              <i data-lucide="boxes" aria-hidden="true"></i>
+              Estoque
+            </button>
+            <button class="nav-item" data-target="cautela" data-title="Cautela">
+              <i data-lucide="clipboard-signature" aria-hidden="true"></i>
+              Cautela
+            </button>
+          </div>
+        </div>
+        <div class="nav-group" data-nav-group="admin">
+          <button type="button" class="nav-group-toggle" aria-expanded="true">
+            <span>Administração</span>
+            <i data-lucide="chevron-down" class="nav-group-chevron" aria-hidden="true"></i>
+          </button>
+          <div class="nav-group-items">
+            <button id="usersNavItem" class="nav-item hidden" data-target="users" data-title="Usuários">
+              <i data-lucide="users" aria-hidden="true"></i>
+              Usuários
+            </button>
+            <button class="nav-item" data-target="account" data-title="Minha conta">
+              <i data-lucide="key-round" aria-hidden="true"></i>
+              Minha conta
+            </button>
+          </div>
+        </div>
       </nav>
       <div class="px-6 py-6 text-xs text-slate-400">
         Sistema de operações interno.
@@ -1397,7 +2065,8 @@
         <button class="mobile-nav-item" data-target="missions" aria-label="Missões" title="Missões"><i data-lucide="clipboard-list" aria-hidden="true"></i><span>Missões</span></button>
         <button class="mobile-nav-item" data-target="monthlyCalendar" aria-label="Calendário" title="Calendário"><i data-lucide="calendar-days" aria-hidden="true"></i><span>Calendário</span></button>
         <button class="mobile-nav-item" data-target="workOrders" aria-label="Operações" title="Operações"><i data-lucide="route" aria-hidden="true"></i><span>Operações</span></button>
-        <button class="mobile-nav-item" data-target="scale" aria-label="Escala" title="Escala"><i data-lucide="calendar-range" aria-hidden="true"></i><span>Escala</span></button>
+        <button class="mobile-nav-item" data-target="scale" aria-label="Escala de serviço" title="Escala de serviço"><i data-lucide="calendar-range" aria-hidden="true"></i><span>Escala</span></button>
+        <button class="mobile-nav-item" data-target="maintenance" aria-label="Escala de manutenção" title="Escala de manutenção"><i data-lucide="wrench" aria-hidden="true"></i><span>Manutenção</span></button>
         <button class="mobile-nav-item" data-target="inventory" aria-label="Estoque" title="Estoque"><i data-lucide="boxes" aria-hidden="true"></i><span>Estoque</span></button>
         <button class="mobile-nav-item" data-target="cautela" aria-label="Cautela" title="Cautela"><i data-lucide="clipboard-signature" aria-hidden="true"></i><span>Cautela</span></button>
         <button class="mobile-nav-item" data-target="users" aria-label="Usuários" title="Usuários"><i data-lucide="users" aria-hidden="true"></i><span>Usuários</span></button>
@@ -1624,47 +2293,100 @@
             </div>
           </div>
 
-          <div class="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)]">
-            <div class="space-y-6">
-              <div class="bg-white rounded-lg border border-slate-200 p-6 shadow-sm">
-                <h3 class="text-lg font-semibold mb-4">Categorias de escala</h3>
-                <form id="scaleCategoryForm" class="flex gap-2">
-                  <input id="scaleCategoryName" required class="min-w-0 flex-1 rounded-md border border-slate-200 px-3 py-2" placeholder="Ex.: Motoristas" />
-                  <button type="submit" class="rounded-md bg-accent px-4 py-2 font-semibold text-white hover:bg-accent-dark">Adicionar</button>
-                </form>
-                <label for="scaleCategorySelect" class="mt-4 block text-sm text-slate-600">Categoria ativa</label>
-                <select id="scaleCategorySelect" class="w-full mt-1 rounded-md border border-slate-200 px-3 py-2"></select>
-                <button id="scaleCategoryDelete" type="button" disabled class="mt-3 inline-flex items-center gap-2 rounded-md border border-red-200 px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50" title="Excluir categoria ativa">
-                  <i data-lucide="trash-2" class="h-4 w-4" aria-hidden="true"></i>
-                  Excluir categoria
-                </button>
-              </div>
-
-              <div id="scaleMemberEditor" class="bg-white rounded-lg border border-slate-200 p-6 shadow-sm">
-                <h3 class="text-lg font-semibold mb-4">Adicionar militar</h3>
-                <form id="scaleMemberForm" class="space-y-4">
-                  <div>
-                    <label for="scaleDriverSelect" class="text-sm text-slate-600">Condutor</label>
-                    <select id="scaleDriverSelect" required class="w-full mt-1 rounded-md border border-slate-200 px-3 py-2"></select>
+          <div class="mt-6 space-y-4">
+            <div class="bg-white rounded-lg border border-slate-200 p-4 shadow-sm">
+              <div class="scale-toolbar">
+                <div class="scale-toolbar-block">
+                  <label for="scaleCategorySelect" class="scale-toolbar-title"><i data-lucide="layers" aria-hidden="true"></i>Categoria ativa</label>
+                  <div class="scale-inline-form">
+                    <select id="scaleCategorySelect" class="rounded-md border border-slate-200 px-3 py-2"></select>
+                    <button id="scaleCategoryDelete" type="button" disabled class="inline-flex items-center gap-1 rounded-md border border-red-200 px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50" title="Excluir categoria ativa" aria-label="Excluir categoria ativa">
+                      <i data-lucide="trash-2" class="h-4 w-4" aria-hidden="true"></i>
+                    </button>
                   </div>
+                </div>
+                <div class="scale-toolbar-block">
+                  <label for="scaleCategoryName" class="scale-toolbar-title"><i data-lucide="folder-plus" aria-hidden="true"></i>Nova categoria</label>
+                  <form id="scaleCategoryForm" class="scale-inline-form">
+                    <input id="scaleCategoryName" required class="rounded-md border border-slate-200 px-3 py-2" placeholder="Ex.: Motoristas" />
+                    <button type="submit" class="rounded-md bg-accent px-4 py-2 font-semibold text-white hover:bg-accent-dark">Criar</button>
+                  </form>
+                </div>
+                <div id="scaleMemberEditor" class="scale-toolbar-block">
+                  <label for="scaleDriverSelect" class="scale-toolbar-title"><i data-lucide="user-plus" aria-hidden="true"></i>Adicionar militar</label>
+                  <form id="scaleMemberForm" class="scale-inline-form">
+                    <select id="scaleDriverSelect" required class="rounded-md border border-slate-200 px-3 py-2"></select>
+                    <button type="submit" class="rounded-md bg-accent px-4 py-2 font-semibold text-white hover:bg-accent-dark">Adicionar</button>
+                  </form>
                   <p id="scaleMessage" class="hidden rounded-md px-3 py-2 text-sm" role="alert"></p>
-                  <button type="submit" class="w-full rounded-md bg-accent px-4 py-2 font-semibold text-white hover:bg-accent-dark">Adicionar à escala</button>
-                </form>
+                </div>
               </div>
             </div>
 
-            <div class="bg-white rounded-lg border border-slate-200 p-4 shadow-sm">
+            <div class="scale-board bg-white rounded-lg border border-slate-200 p-4 shadow-sm">
               <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 id="scaleCalendarTitle" class="text-lg font-semibold">Escala</h3>
                   <p id="scaleCalendarSummary" class="text-sm text-slate-500"></p>
                 </div>
-                <div class="flex items-center gap-3 text-xs text-slate-500">
-                  <span class="inline-flex items-center gap-1"><i data-lucide="calendar-days" class="h-3.5 w-3.5 text-slate-700" aria-hidden="true"></i>Preta</span>
-                  <span class="inline-flex items-center gap-1"><i data-lucide="calendar-range" class="h-3.5 w-3.5 text-rose-600" aria-hidden="true"></i>Vermelha</span>
+                <div class="scale-board-tools flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                  <div class="segmented scale-view-switch" role="group" aria-label="Modo de visualização da escala">
+                    <button type="button" data-scale-view="day" aria-pressed="true">Dia</button>
+                    <button type="button" data-scale-view="table" aria-pressed="false">Tabela</button>
+                  </div>
+                  <label class="subtle-filter"><i data-lucide="search" aria-hidden="true"></i><input id="scaleFilter" type="search" placeholder="Filtrar militar" aria-label="Filtrar militar" autocomplete="off" /></label>
+                  <span class="scale-legend inline-flex items-center gap-1"><i data-lucide="calendar-days" class="h-3.5 w-3.5 text-slate-700" aria-hidden="true"></i>Preta</span>
+                  <span class="scale-legend inline-flex items-center gap-1"><i data-lucide="calendar-range" class="h-3.5 w-3.5 text-rose-600" aria-hidden="true"></i>Vermelha</span>
                 </div>
               </div>
+              <div id="scaleDayView" class="hidden"></div>
               <div id="scaleCalendarGrid" class="overflow-x-auto"></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="maintenance" data-section class="hidden">
+          <div class="space-y-4">
+            <div id="maintenanceEditor" class="bg-white rounded-lg border border-slate-200 p-4 shadow-sm">
+              <form id="maintenanceAssignForm" class="scale-toolbar">
+                <div class="scale-toolbar-block">
+                  <label for="maintenanceDriverSelect" class="scale-toolbar-title"><i data-lucide="id-card" aria-hidden="true"></i>Condutor</label>
+                  <select id="maintenanceDriverSelect" required class="w-full rounded-md border border-slate-200 px-3 py-2"></select>
+                </div>
+                <div class="scale-toolbar-block">
+                  <label for="maintenanceVehicleSelect" class="scale-toolbar-title"><i data-lucide="truck" aria-hidden="true"></i>Viatura</label>
+                  <div class="scale-inline-form">
+                    <select id="maintenanceVehicleSelect" required class="rounded-md border border-slate-200 px-3 py-2"></select>
+                    <button type="submit" class="rounded-md bg-accent px-4 py-2 font-semibold text-white hover:bg-accent-dark">Atribuir</button>
+                  </div>
+                </div>
+                <div class="scale-toolbar-block">
+                  <span class="scale-toolbar-title"><i data-lucide="link" aria-hidden="true"></i>Viaturas do condutor</span>
+                  <div id="maintenanceDriverVehicles" class="flex min-h-[2.6rem] flex-wrap items-center gap-1.5 text-sm text-slate-500"></div>
+                </div>
+              </form>
+            </div>
+
+            <div class="scale-board bg-white rounded-lg border border-slate-200 p-4 shadow-sm">
+              <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 id="maintenanceTitle" class="text-lg font-semibold">Manutenção semanal</h3>
+                  <p id="maintenanceSummary" class="text-sm text-slate-500"></p>
+                </div>
+                <div class="flex flex-wrap items-center gap-3">
+                  <label class="subtle-filter"><i data-lucide="search" aria-hidden="true"></i><input id="maintenanceFilter" type="search" placeholder="Filtrar condutor ou viatura" aria-label="Filtrar condutor ou viatura" autocomplete="off" /></label>
+                  <div class="segmented" role="group" aria-label="Periodicidade da manutenção">
+                    <button type="button" data-maintenance-frequency="weekly" aria-pressed="true">Semanal</button>
+                    <button type="button" data-maintenance-frequency="monthly" aria-pressed="false">Mensal</button>
+                  </div>
+                </div>
+              </div>
+              <div class="mb-3 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                <span class="maintenance-cell w-auto px-2" data-status="agendada" style="min-height:auto;width:auto">Agendada</span>
+                <span class="maintenance-cell w-auto px-2" data-status="feita" style="min-height:auto;width:auto">Feita</span>
+                <span class="maintenance-cell w-auto px-2" data-status="pendente" style="min-height:auto;width:auto">Pendente</span>
+                <span class="maintenance-cell w-auto px-2" data-status="atrasada" style="min-height:auto;width:auto">Não feita</span>              </div>
+              <div id="maintenanceGrid" class="overflow-x-auto"></div>
             </div>
           </div>
         </section>
@@ -1678,13 +2400,20 @@
           </div>
 
           <div class="mt-6">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div class="segmented" role="group" aria-label="Escolher estoque">
+                <button type="button" data-inventory-stock="nao-blindado" aria-pressed="true">Não blindado</button>
+                <button type="button" data-inventory-stock="blindado" aria-pressed="false">Blindado</button>
+              </div>
+              <p id="inventoryStockSummary" class="text-sm text-slate-500"></p>
+            </div>
             <div class="mb-5 flex flex-wrap gap-2 border-b border-slate-200" role="tablist" aria-label="Áreas do estoque">
               <button id="inventoryRegisterTab" type="button" role="tab" aria-controls="inventoryRegisterPanel" aria-selected="false" data-inventory-tab="register" class="rounded-t-md border-b-2 border-transparent px-4 py-3 text-sm font-medium text-slate-600 hover:text-accent">Cadastro</button>
               <button id="inventoryQueryTab" type="button" role="tab" aria-controls="inventoryQueryPanel" aria-selected="true" data-inventory-tab="query" class="rounded-t-md border-b-2 border-accent px-4 py-3 text-sm font-semibold text-accent">Consulta de estoque</button>
             </div>
             <div id="inventoryRegisterPanel" role="tabpanel" aria-labelledby="inventoryRegisterTab" class="hidden">
               <div id="inventoryItemEditor" class="max-w-3xl rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-                <h3 class="mb-4 text-lg font-semibold">Cadastrar item ou dar entrada</h3>
+                <h3 class="mb-4 flex flex-wrap items-center gap-2 text-lg font-semibold">Cadastrar item ou dar entrada <span id="inventoryRegisterStockLabel" class="chip">Não blindado</span></h3>
                 <form id="inventoryItemForm" class="space-y-3">
                   <div><label for="inventoryItemName" class="text-sm text-slate-600">Nome do item</label><input id="inventoryItemName" required maxlength="100" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" placeholder="Ex.: Rádio comunicador" /></div>
                   <div class="grid grid-cols-2 gap-3"><div><label for="inventoryItemFicha" class="text-sm text-slate-600">Nº ficha</label><input id="inventoryItemFicha" maxlength="40" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div><div><label for="inventoryItemVehicle" class="text-sm text-slate-600">Viatura</label><input id="inventoryItemVehicle" maxlength="100" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div></div>
@@ -1695,17 +2424,11 @@
                   <div><label for="inventoryItemNotes" class="text-sm text-slate-600">Observação</label><input id="inventoryItemNotes" maxlength="240" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" placeholder="Marca, estado ou detalhes" /></div>
                   <button type="submit" class="w-full rounded-md bg-accent px-4 py-2 font-semibold text-white hover:bg-accent-dark">Salvar item / entrada</button>
                 </form>
-                <form id="inventoryWriteOffForm" class="mt-6 space-y-3 border-t border-slate-200 pt-5">
-                  <h3 class="text-lg font-semibold">Baixa de material</h3>
-                  <div><label for="inventoryWriteOffItem" class="text-sm text-slate-600">Item</label><select id="inventoryWriteOffItem" required class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2"></select></div>
-                  <div><label for="inventoryWriteOffQuantity" class="text-sm text-slate-600">Quantidade</label><input id="inventoryWriteOffQuantity" type="number" min="1" step="1" value="1" required class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div>
-                  <button type="submit" class="w-full rounded-md bg-accent px-4 py-2 font-semibold text-white hover:bg-accent-dark">Registrar baixa</button>
-                </form>
               </div>
             </div>
             <div id="inventoryQueryPanel" role="tabpanel" aria-labelledby="inventoryQueryTab">
               <div class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-                <div class="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h3 class="text-lg font-semibold">Itens em estoque</h3><p class="text-sm text-slate-500">Consulte os saldos e filtre pelas classificações dos itens</p></div><div class="flex flex-wrap items-center gap-2"><input id="inventorySearch" type="search" class="rounded-md border border-slate-200 px-3 py-2 text-sm" placeholder="Buscar item" aria-label="Buscar item no estoque" /></div></div>
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h3 class="text-lg font-semibold">Itens em estoque</h3></div><div class="flex flex-wrap items-center gap-2"><input id="inventorySearch" type="search" class="rounded-md border border-slate-200 px-3 py-2 text-sm" placeholder="Buscar item" aria-label="Buscar item no estoque" /></div></div>
                 <div class="mb-3 flex justify-end"><button id="inventoryFilterSettings" type="button" class="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-accent hover:bg-slate-50" aria-expanded="false" aria-controls="inventoryFilterSettingsPanel">Personalizar filtros</button></div>
                 <div id="inventoryFilterSettingsPanel" class="mb-4 hidden rounded-md border border-slate-200 bg-slate-50 p-4">
                   <fieldset><legend class="mb-3 text-sm font-semibold text-slate-700">Escolha quais filtros deseja mostrar</legend><div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -1730,7 +2453,6 @@
             <div class="flex items-start justify-between gap-4">
               <div>
                 <h2 id="inventoryEditModalTitle" class="text-xl font-semibold">Editar item do estoque</h2>
-                <p class="mt-1 text-sm text-slate-500">Atualize os dados e o saldo total do item.</p>
               </div>
               <button type="button" class="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100" aria-label="Fechar edição do item" data-inventory-edit-close>✕</button>
             </div>
@@ -1739,7 +2461,7 @@
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><div><label for="inventoryEditOriginal" class="text-sm text-slate-600">Nº original</label><input id="inventoryEditOriginal" name="originalCode" maxlength="100" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div><div><label for="inventoryEditParallel" class="text-sm text-slate-600">Nº paralelo</label><input id="inventoryEditParallel" name="parallelCode" maxlength="100" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div></div>
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><div><label for="inventoryEditGroup" class="text-sm text-slate-600">Grupo</label><input id="inventoryEditGroup" name="group" maxlength="100" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div><div><label for="inventoryEditSimatEx" class="text-sm text-slate-600">SIMATEX</label><input id="inventoryEditSimatEx" name="simatEx" maxlength="50" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div></div>
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><div><label for="inventoryEditLocation" class="text-sm text-slate-600">Local / prateleira</label><input id="inventoryEditLocation" name="location" maxlength="100" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div><div><label for="inventoryEditTotalQuantity" class="text-sm text-slate-600">Quantidade total</label><input id="inventoryEditTotalQuantity" name="totalQuantity" type="number" min="1" step="1" required class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /><p id="inventoryEditBalanceSummary" class="mt-1 text-xs text-slate-500"></p></div></div>
-            <div><label for="inventoryEditUnitPrice" class="text-sm text-slate-600">Valor unitário (R$)</label><input id="inventoryEditUnitPrice" name="unitPrice" type="number" min="0" step="0.01" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2"><div><label for="inventoryEditUnitPrice" class="text-sm text-slate-600">Valor unitário (R$)</label><input id="inventoryEditUnitPrice" name="unitPrice" type="number" min="0" step="0.01" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div><div><label for="inventoryEditStock" class="text-sm text-slate-600">Estoque</label><select id="inventoryEditStock" name="stock" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2"><option value="nao-blindado">Não blindado</option><option value="blindado">Blindado</option></select></div></div>
             <div><label for="inventoryEditNotes" class="text-sm text-slate-600">Observação</label><input id="inventoryEditNotes" name="notes" maxlength="240" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div>
             <div class="flex flex-col-reverse justify-end gap-2 border-t border-slate-200 pt-4 sm:flex-row">
               <button type="button" data-inventory-edit-close data-cancel class="rounded-md border border-slate-200 px-4 py-2 text-sm font-medium hover:bg-slate-50">Cancelar</button>
@@ -1749,29 +2471,36 @@
         </dialog>
 
         <section id="cautela" data-section class="hidden">
-          <div>
+          <div class="flex">
             <h2 class="text-2xl font-semibold">Cautela</h2>
-            <p class="text-sm text-slate-500">Registre a retirada de itens com assinatura e acompanhe as cautelas em aberto.</p>
           </div>
           <div class="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
             <div id="inventoryLoanEditor" class="h-fit rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
               <h3 class="mb-4 text-lg font-semibold">Registrar cautela</h3>
               <form id="inventoryLoanForm" class="space-y-3">
+                <div><label for="inventoryLoanStock" class="text-sm font-medium text-slate-600">Estoque</label><select id="inventoryLoanStock" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2"><option value="nao-blindado">Não blindado</option><option value="blindado">Blindado</option></select></div>
                 <div class="space-y-2"><label for="inventoryLoanSearch" class="text-sm font-medium text-slate-600">Buscar item</label><input id="inventoryLoanSearch" type="search" class="w-full rounded-md border border-slate-200 px-3 py-2" placeholder="Nome, grupo, viatura, prateleira, ficha ou código" autocomplete="off" /><label for="inventoryLoanItem" class="text-sm text-slate-600">Item disponível</label><select id="inventoryLoanItem" required class="w-full rounded-md border border-slate-200 px-3 py-2"></select></div>
                 <div class="grid grid-cols-2 gap-3"><div><label for="inventoryLoanPerson" class="text-sm text-slate-600">Responsável</label><input id="inventoryLoanPerson" required maxlength="100" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div><div><label for="inventoryLoanQuantity" class="text-sm text-slate-600">Quantidade</label><input id="inventoryLoanQuantity" type="number" min="1" step="1" value="1" required class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div></div>
+                <fieldset class="space-y-2">
+                  <legend class="text-sm font-medium text-slate-600">Tipo de material</legend>
+                  <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <label class="loan-type-option"><input type="radio" name="inventoryLoanType" value="permanente" checked class="mt-1" /><span><span class="block text-sm font-semibold text-slate-900">Permanente</span><span class="block text-xs font-normal text-slate-500">Ex.: martelo. Volta para o estoque na descautela.</span></span></label>
+                    <label class="loan-type-option"><input type="radio" name="inventoryLoanType" value="consumivel" class="mt-1" /><span><span class="block text-sm font-semibold text-slate-900">Consumível</span><span class="block text-xs font-normal text-slate-500">Ex.: sabão. Sai do estoque e não precisa devolver.</span></span></label>
+                  </div>
+                </fieldset>
                 <div><label for="inventoryLoanPurpose" class="text-sm text-slate-600">Finalidade / observação</label><input id="inventoryLoanPurpose" maxlength="240" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" /></div>
-                <div class="signature-panel"><div class="mb-2 flex items-center justify-between"><label for="inventorySignature" class="text-sm font-medium text-slate-600">Assinatura de quem recebe</label><button id="clearInventorySignature" type="button" class="text-sm font-medium text-accent hover:underline">Limpar</button></div><canvas id="inventorySignature" aria-label="Área para assinatura de quem recebe"></canvas><p class="mt-2 text-xs text-slate-500">Assine usando o mouse, toque ou caneta.</p></div>
+                <div class="signature-panel"><div class="mb-2 flex items-center justify-between"><label for="inventorySignature" class="text-sm font-medium text-slate-600">Assinatura de quem recebe</label><button id="clearInventorySignature" type="button" class="text-sm font-medium text-accent hover:underline">Limpar</button></div><canvas id="inventorySignature" aria-label="Área para assinatura de quem recebe"></canvas></div>
                 <button type="submit" class="w-full rounded-md bg-accent px-4 py-2 font-semibold text-white hover:bg-accent-dark">Salvar cautela assinada</button>
               </form>
             </div>
             <div class="space-y-6">
               <div class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-                <div class="mb-4"><h3 class="text-lg font-semibold">Cautelas em aberto</h3><p class="text-sm text-slate-500">Registros assinados aguardando devolução</p></div>
-                <div class="overflow-x-auto"><table class="w-full min-w-[620px] text-left text-sm"><thead><tr class="border-b border-slate-200 text-xs text-slate-500"><th class="px-2 py-3">Item / responsável</th><th class="px-2 py-3">Quantidade</th><th class="px-2 py-3">Data</th><th class="px-2 py-3">Assinatura</th><th class="px-2 py-3">Ação</th></tr></thead><tbody id="inventoryLoansBody"></tbody></table></div>
+                <div class="mb-4"><h3 class="text-lg font-semibold">Cautelas em aberto</h3></div>
+                <div class="overflow-x-auto"><table class="w-full min-w-[620px] text-left text-sm"><thead><tr class="border-b border-slate-200 text-xs text-slate-500"><th class="px-2 py-3">Item / responsável</th><th class="px-2 py-3">Quantidade</th><th class="px-2 py-3">Retirada</th><th class="px-2 py-3">Assinatura</th><th class="px-2 py-3">Ação</th></tr></thead><tbody id="inventoryLoansBody"></tbody></table></div>
               </div>
               <div class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-                <div class="mb-4"><h3 class="text-lg font-semibold">Histórico de cautelas</h3><p class="text-sm text-slate-500">Retiradas assinadas</p></div>
-                <div class="overflow-x-auto"><table class="w-full min-w-[560px] text-left text-sm"><thead><tr class="border-b border-slate-200 text-xs text-slate-500"><th class="px-2 py-3">Item / responsável</th><th class="px-2 py-3">Quantidade</th><th class="px-2 py-3">Data</th><th class="px-2 py-3">Assinatura</th></tr></thead><tbody id="inventoryHistoryBody"></tbody></table></div>
+                <div class="mb-4"><h3 class="text-lg font-semibold">Histórico de cautelas</h3></div>
+                <div class="overflow-x-auto"><table class="w-full min-w-[760px] text-left text-sm"><thead><tr class="border-b border-slate-200 text-xs text-slate-500"><th class="px-2 py-3">Item / responsável</th><th class="px-2 py-3">Tipo</th><th class="px-2 py-3">Quantidade</th><th class="px-2 py-3">Retirada</th><th class="px-2 py-3">Devolução</th><th class="px-2 py-3">Assinatura</th></tr></thead><tbody id="inventoryHistoryBody"></tbody></table></div>
               </div>
             </div>
           </div>

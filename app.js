@@ -24,6 +24,9 @@ const state = {
   scaleCategories: [],
   scaleMembers: [],
   scaleServices: {},
+  scaleDayTypes: {},
+  maintenanceAssignments: {},
+  maintenanceRecords: {},
   vehicles: [],
   drivers: [],
   missions: [],
@@ -40,11 +43,12 @@ let missionWeeklyDate = new Date();
 missionWeeklyDate.setDate(missionWeeklyDate.getDate() - missionWeeklyDate.getDay());
 
 const dataSectionIds = ["dashboard", "search", "vehicles", "drivers", "missions", "monthlyCalendar", "workOrders"];
-const sectionIds = ["dashboard", "users", "scale", "inventory", "cautela", "account", "search", "vehicles", "drivers", "missions", "monthlyCalendar", "workOrders"];
+const sectionIds = ["dashboard", "users", "scale", "maintenance", "inventory", "cautela", "account", "search", "vehicles", "drivers", "missions", "monthlyCalendar", "workOrders"];
 const sectionTitles = {
   dashboard: "Dashboard",
   users: "Usuários",
-  scale: "Escala",
+  scale: "Escala de serviço",
+  maintenance: "Escala de manutenção",
   inventory: "Estoque",
   cautela: "Cautela",
   account: "Minha conta",
@@ -63,6 +67,12 @@ const scaleIsMobile = window.matchMedia("(max-width: 767px)").matches;
 scaleStartDate.setDate(scaleStartDate.getDate() - (scaleIsMobile ? 7 : 30));
 let scaleLoadedDays = scaleIsMobile ? 14 : 60;
 let lastScaleCenteredDateKey = "";
+const scaleMobileQuery = window.matchMedia("(max-width: 767px)");
+let scaleViewMode = (() => {
+  try { return localStorage.getItem("pmt.scale.mobileView") === "table" ? "table" : "day"; } catch { return "day"; }
+})();
+let scaleSelectedDateKey = "";
+let scaleCenterSelectedDay = true;
 let activeScaleCategoryId = "";
 let scaleMembersUnsubscribe = null;
 let scaleServicesUnsubscribe = null;
@@ -320,7 +330,7 @@ function canAccessSection(sectionId) {
   if (!currentUserProfile) return true;
   if (sectionId === "account") return true;
   if (sectionId === "users") return currentUserProfile.role === "admin" && currentUserProfile.active !== false;
-  if (sectionId === "scale") return hasPermission("scaleView") || hasPermission("scaleEdit");
+  if (sectionId === "scale" || sectionId === "maintenance") return hasPermission("scaleView") || hasPermission("scaleEdit");
   if (sectionId === "inventory") return hasPermission("inventoryView") || hasPermission("inventoryEdit");
   if (sectionId === "cautela") return hasPermission("cautelaView") || hasPermission("cautelaCreate") || hasPermission("cautelaReturn");
   if (dataSectionIds.includes(sectionId)) return hasPermission("view");
@@ -336,9 +346,11 @@ function getDefaultSectionId() {
 }
 
 function applyAccessVisibility() {
-   document.querySelectorAll(".nav-item, .mobile-nav-item").forEach((item) => {
-     item.classList.toggle("hidden", !canAccessSection(item.dataset.target));
-   });
+  document.querySelectorAll(".nav-item, .mobile-nav-item").forEach((item) => {
+    const isAdminOnly = item.id === "usersNavItem" && !(currentUserProfile?.role === "admin" && currentUserProfile?.active !== false);
+    item.classList.toggle("hidden", isAdminOnly || !canAccessSection(item.dataset.target));
+  });
+  updateNavGroupVisibility();
   if (!canAccessSection(activeSectionId)) {
     setActiveSection(getDefaultSectionId());
   }
@@ -621,6 +633,7 @@ const scaleMemberEditor = document.getElementById("scaleMemberEditor");
 const scaleDriverSelect = document.getElementById("scaleDriverSelect");
 const scaleMessage = document.getElementById("scaleMessage");
 const scaleCalendarGrid = document.getElementById("scaleCalendarGrid");
+const scaleDayView = document.getElementById("scaleDayView");
 const scaleCalendarTitle = document.getElementById("scaleCalendarTitle");
 const scaleCalendarSummary = document.getElementById("scaleCalendarSummary");
 
@@ -641,9 +654,16 @@ function fromDateKey(dateKey) {
   return new Date(year, month - 1, day);
 }
 
-function scaleTypeForDate(dateKey) {
+function defaultScaleTypeForDate(dateKey) {
   const day = fromDateKey(dateKey).getDay();
   return day === 0 || day === 6 ? "red" : "black";
+}
+
+// Dias trocados manualmente (ex.: feriado vira vermelha) valem para todas as categorias.
+function scaleTypeForDate(dateKey) {
+  const override = state.scaleDayTypes?.[dateKey];
+  if (override === "red" || override === "black") return override;
+  return defaultScaleTypeForDate(dateKey);
 }
 
 function scaleTypeLabel(type) {
@@ -678,7 +698,7 @@ function scaleMemberStartDate(member) {
 function scaleCounterFor(member, dateKey) {
   const type = scaleTypeForDate(dateKey);
   const services = Object.entries(state.scaleServices[member.id] || {})
-    .filter(([serviceDate, service]) => service?.scaleType === type && serviceDate <= dateKey)
+    .filter(([serviceDate, service]) => service && scaleTypeForDate(serviceDate) === type && serviceDate <= dateKey)
     .sort(([a], [b]) => a.localeCompare(b));
   const lastServiceDate = services.at(-1)?.[0] || "";
   if (lastServiceDate === dateKey) return 0;
@@ -721,10 +741,95 @@ function centerScaleToday() {
   lastScaleCenteredDateKey = todayKey;
 }
 
+function getScaleFilteredMembers() {
+  const query = normalizeText(document.getElementById("scaleFilter")?.value || "");
+  return [...state.scaleMembers]
+    .filter((member) => !query || normalizeText([member.number, member.rank, member.name].join(" ")).includes(query))
+    .sort((a, b) => (a.number || "").localeCompare(b.number || "", "pt-BR", { numeric: true }) || (a.name || "").localeCompare(b.name || "", "pt-BR"));
+}
+
+// Celular: mostra um dia por vez, com uma faixa de dias para escolher e os militares em cartões grandes.
+function renderScaleDayView(days, todayKey) {
+  if (!scaleDayView) return;
+  const dayKeys = days.map(toDateKey);
+  if (!dayKeys.includes(scaleSelectedDateKey)) {
+    scaleSelectedDateKey = dayKeys.includes(todayKey) ? todayKey : dayKeys[0];
+    scaleCenterSelectedDay = true;
+  }
+  const previousStrip = scaleDayView.querySelector(".scale-day-strip");
+  const previousStripScroll = previousStrip?.scrollLeft || 0;
+  const selectedKey = scaleSelectedDateKey;
+  const selectedType = scaleTypeForDate(selectedKey);
+  const canEdit = hasPermission("scaleEdit");
+
+  const chips = days.map((date) => {
+    const dateKey = toDateKey(date);
+    const type = scaleTypeForDate(dateKey);
+    const weekday = date.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
+    const month = date.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "");
+    return `<button type="button" class="scale-day-chip ${dateKey === selectedKey ? "is-selected" : ""} ${dateKey === todayKey ? "is-today" : ""}" data-scale-pick-day data-date="${dateKey}" data-scale-type="${type}" aria-pressed="${dateKey === selectedKey}" aria-label="${safeText(`${formatDate(dateKey)}, escala ${scaleTypeLabel(type).toLowerCase()}`)}"><span class="chip-weekday">${weekday}</span><span class="chip-day">${date.getDate()}</span><span class="chip-month">${month}</span></button>`;
+  }).join("");
+
+  const selectedDate = fromDateKey(selectedKey);
+  const longDate = selectedDate.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+  const title = longDate.charAt(0).toUpperCase() + longDate.slice(1);
+  const isChanged = selectedType !== defaultScaleTypeForDate(selectedKey);
+  const badgeInner = `<i data-lucide="${selectedType === "red" ? "calendar-range" : "calendar-days"}" aria-hidden="true"></i>${scaleTypeLabel(selectedType)}${isChanged ? " ✎" : ""}`;
+  const badge = canEdit
+    ? `<button type="button" class="scale-type-badge" data-scale-type="${selectedType}" data-scale-day-toggle data-date="${selectedKey}" aria-label="Escala ${scaleTypeLabel(selectedType).toLowerCase()}. Tocar para trocar">${badgeInner}</button>`
+    : `<span class="scale-type-badge" data-scale-type="${selectedType}">${badgeInner}</span>`;
+
+  const members = getScaleFilteredMembers();
+  const cards = members.length ? members.map((member) => {
+    const hasService = Boolean(state.scaleServices[member.id]?.[selectedKey]);
+    const counter = String(scaleCounterFor(member, selectedKey));
+    const status = hasService
+      ? `<span class="scale-member-status"><span class="status-number">✓</span><span class="status-label">Serviço</span></span>`
+      : `<span class="scale-member-status"><span class="status-number">${safeText(counter)}</span><span class="status-label">Folga</span></span>`;
+    const info = `<span class="min-w-0"><span class="member-name truncate">${safeText(member.name, "Sem nome")}</span><span class="member-meta">${safeText(member.number, "---")} · ${safeText(member.rank, "Sem graduação")}</span></span>`;
+    return canEdit
+      ? `<button type="button" class="scale-member-card ${hasService ? "is-service" : ""}" data-scale-service data-member-id="${safeText(member.id, "")}" data-date="${selectedKey}" aria-label="${safeText(`${member.name || "Militar"}: ${hasService ? "remover serviço" : "marcar serviço"} em ${formatDate(selectedKey)}`)}">${info}${status}</button>`
+      : `<div class="scale-member-card ${hasService ? "is-service" : ""}">${info}${status}</div>`;
+  }).join("") : '<p class="py-6 text-center text-sm text-slate-500">Nenhum militar encontrado.</p>';
+
+  scaleDayView.innerHTML = `<div class="scale-day-strip">${chips}</div><div class="scale-day-head"><span class="scale-day-title">${safeText(title)}</span>${badge}</div><div class="scale-member-list">${cards}</div>`;
+  refreshIcons();
+
+  const strip = scaleDayView.querySelector(".scale-day-strip");
+  strip?.addEventListener("scroll", () => {
+    if (strip.scrollWidth - strip.scrollLeft - strip.clientWidth > 120 || strip.dataset.loadingMore === "true") return;
+    strip.dataset.loadingMore = "true";
+    scaleLoadedDays += 14;
+    renderScaleCalendar();
+  });
+  const shouldCenter = scaleCenterSelectedDay;
+  requestAnimationFrame(() => {
+    if (!strip) return;
+    if (shouldCenter) centerScaleSelectedDay();
+    else strip.scrollLeft = previousStripScroll;
+  });
+}
+
+function centerScaleSelectedDay() {
+  const strip = scaleDayView?.querySelector(".scale-day-strip");
+  const selectedChip = strip?.querySelector(".scale-day-chip.is-selected");
+  // Enquanto a tela está escondida não há medidas; tenta de novo quando ela aparecer.
+  if (!strip || !selectedChip || !strip.clientWidth) return;
+  strip.scrollLeft = Math.max(0, selectedChip.offsetLeft - (strip.clientWidth - selectedChip.offsetWidth) / 2);
+  scaleCenterSelectedDay = false;
+}
+
 function renderScaleCalendar() {
   if (!scaleCalendarGrid) return;
+  const useDayView = scaleMobileQuery.matches && scaleViewMode === "day";
+  scaleCalendarGrid.classList.toggle("hidden", useDayView);
+  scaleDayView?.classList.toggle("hidden", !useDayView);
+  document.querySelectorAll("[data-scale-view]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.scaleView === scaleViewMode));
+  });
+  const target = useDayView && scaleDayView ? scaleDayView : scaleCalendarGrid;
   if (!hasPermission("scaleView") && !hasPermission("scaleEdit")) {
-    scaleCalendarGrid.innerHTML = '<p class="py-8 text-center text-sm text-slate-500">Você não tem permissão para visualizar a escala.</p>';
+    target.innerHTML = '<p class="py-8 text-center text-sm text-slate-500">Você não tem permissão para visualizar a escala.</p>';
     return;
   }
   const previousScrollLeft = scaleCalendarGrid.scrollLeft;
@@ -736,7 +841,11 @@ function renderScaleCalendar() {
   if (scaleCalendarTitle) scaleCalendarTitle.textContent = category ? `Escala - ${category.name}` : "Escala";
   if (scaleCalendarSummary) scaleCalendarSummary.textContent = `${firstDayLabel} até ${lastDayLabel} | ${state.scaleMembers.length} militar(es)`;
   if (!category || !state.scaleMembers.length) {
-    scaleCalendarGrid.innerHTML = '<p class="py-8 text-center text-sm text-slate-500">Crie uma categoria e adicione militares para montar a escala.</p>';
+    target.innerHTML = '<p class="py-8 text-center text-sm text-slate-500">Nenhum militar nesta escala.</p>';
+    return;
+  }
+  if (useDayView) {
+    renderScaleDayView(days, todayKey);
     return;
   }
 
@@ -762,10 +871,21 @@ function renderScaleCalendar() {
     const label = date.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
     const isMonthStart = index === 0 || date.getDate() === 1;
     const isToday = dateKey === todayKey;
-    return `<th class="scale-day-header ${isMonthStart ? "scale-month-start" : ""} ${isToday ? "scale-today" : ""} border-b border-l border-slate-200 px-2 py-2 text-center" data-scale-type="${type}" data-scale-date="${dateKey}"><span class="block text-[11px] font-medium uppercase ${type === "red" ? "text-rose-700" : "text-slate-600"}">${label}</span><span class="block text-base font-semibold text-slate-900">${date.getDate()}</span><span class="block text-[10px] ${type === "red" ? "text-rose-600" : "text-slate-500"}">${isToday ? "Hoje" : scaleTypeLabel(type)}</span></th>`;
+    const isChanged = type !== defaultScaleTypeForDate(dateKey);
+    const inner = `<span class="block text-[11px] font-medium uppercase ${type === "red" ? "text-rose-700" : "text-slate-600"}">${label}</span><span class="block text-base font-semibold text-slate-900">${date.getDate()}</span><span class="block text-[10px] ${type === "red" ? "text-rose-600" : "text-slate-500"}">${isToday ? "Hoje" : scaleTypeLabel(type)}${isChanged ? " ✎" : ""}</span>`;
+    const nextType = type === "red" ? "black" : "red";
+    const content = hasPermission("scaleEdit")
+      ? `<button type="button" class="scale-day-toggle" data-scale-day-toggle data-date="${dateKey}" title="Clique para trocar para escala ${scaleTypeLabel(nextType).toLowerCase()}${isChanged ? " (dia alterado manualmente)" : ""}" aria-label="${safeText(`${formatDate(dateKey)}: escala ${scaleTypeLabel(type).toLowerCase()}. Trocar para ${scaleTypeLabel(nextType).toLowerCase()}`)}">${inner}</button>`
+      : inner;
+    return `<th class="scale-day-header ${isMonthStart ? "scale-month-start" : ""} ${isToday ? "scale-today" : ""} ${isChanged ? "scale-day-changed" : ""} border-b border-l border-slate-200 px-2 py-2 text-center" data-scale-type="${type}" data-scale-date="${dateKey}">${content}</th>`;
   }).join("");
 
-  const rows = [...state.scaleMembers]
+  const scaleQuery = normalizeText(document.getElementById("scaleFilter")?.value || "");
+  const visibleMembers = [...state.scaleMembers]
+    .filter((member) => !scaleQuery || normalizeText([member.number, member.rank, member.name].join(" ")).includes(scaleQuery));
+  const rows = !visibleMembers.length
+    ? `<tr><td colspan="${days.length + 1}" class="sticky left-0 px-3 py-6 text-left text-sm text-slate-500">Nenhum militar encontrado.</td></tr>`
+    : visibleMembers
     .sort((a, b) => (a.number || "").localeCompare(b.number || "", "pt-BR", { numeric: true }) || (a.name || "").localeCompare(b.name || "", "pt-BR"))
     .map((member) => {
     const cells = days.map((date) => {
@@ -895,7 +1015,30 @@ scaleMemberForm?.addEventListener("submit", async (event) => {
   setScaleMessage("Militar adicionado à escala.", "success");
 });
 
-scaleCalendarGrid?.addEventListener("click", async (event) => {
+async function handleScaleClick(event) {
+  const dayPick = event.target.closest("[data-scale-pick-day]");
+  if (dayPick) {
+    scaleSelectedDateKey = dayPick.dataset.date;
+    scaleCenterSelectedDay = true;
+    renderScaleCalendar();
+    return;
+  }
+  const dayToggle = event.target.closest("[data-scale-day-toggle]");
+  if (dayToggle) {
+    if (!requirePermission("scaleEdit")) return;
+    const dateKey = dayToggle.dataset.date;
+    const nextType = scaleTypeForDate(dateKey) === "red" ? "black" : "red";
+    try {
+      // Voltar ao padrão (fim de semana vermelho, dia útil preto) apaga a troca manual.
+      await update(ref(db, "scaleDayTypes"), {
+        [dateKey]: nextType === defaultScaleTypeForDate(dateKey) ? null : nextType
+      });
+      showPopup(`${formatDate(dateKey)} agora é escala ${scaleTypeLabel(nextType).toLowerCase()}.`, "success");
+    } catch (error) {
+      showPopup(`Não foi possível trocar o tipo do dia: ${error.message}`, "error");
+    }
+    return;
+  }
   const serviceButton = event.target.closest("[data-scale-service]");
   const removeButton = event.target.closest("[data-scale-member-remove]");
   if (removeButton) {
@@ -916,7 +1059,31 @@ scaleCalendarGrid?.addEventListener("click", async (event) => {
   } else {
     await update(path, { scaleType: scaleTypeForDate(dateKey), createdAt: Date.now(), createdBy: auth.currentUser.uid });
   }
+}
+
+scaleCalendarGrid?.addEventListener("click", handleScaleClick);
+scaleDayView?.addEventListener("click", handleScaleClick);
+
+document.querySelectorAll("[data-scale-view]").forEach((button) => {
+  button.addEventListener("click", () => {
+    scaleViewMode = button.dataset.scaleView === "table" ? "table" : "day";
+    try { localStorage.setItem("pmt.scale.mobileView", scaleViewMode); } catch {}
+    scaleCenterSelectedDay = true;
+    lastScaleCenteredDateKey = "";
+    renderScaleCalendar();
+  });
 });
+
+let lastScaleLayoutIsMobile = scaleMobileQuery.matches;
+function handleScaleLayoutChange() {
+  if (scaleMobileQuery.matches === lastScaleLayoutIsMobile) return;
+  lastScaleLayoutIsMobile = scaleMobileQuery.matches;
+  scaleCenterSelectedDay = true;
+  lastScaleCenteredDateKey = "";
+  renderScaleCalendar();
+}
+scaleMobileQuery.addEventListener?.("change", handleScaleLayoutChange);
+window.addEventListener("resize", handleScaleLayoutChange);
 
 scaleCalendarGrid?.addEventListener("scroll", () => {
   const distanceToEnd = scaleCalendarGrid.scrollWidth - scaleCalendarGrid.scrollLeft - scaleCalendarGrid.clientWidth;
@@ -927,6 +1094,295 @@ scaleCalendarGrid?.addEventListener("scroll", () => {
   requestAnimationFrame(() => {
     delete scaleCalendarGrid.dataset.loadingMore;
   });
+});
+
+// ---------- Escala de manutenção de viaturas ----------
+const maintenanceAssignForm = document.getElementById("maintenanceAssignForm");
+const maintenanceEditor = document.getElementById("maintenanceEditor");
+const maintenanceDriverSelect = document.getElementById("maintenanceDriverSelect");
+const maintenanceVehicleSelect = document.getElementById("maintenanceVehicleSelect");
+const maintenanceDriverVehicles = document.getElementById("maintenanceDriverVehicles");
+const maintenanceGrid = document.getElementById("maintenanceGrid");
+const maintenanceTitle = document.getElementById("maintenanceTitle");
+const maintenanceSummary = document.getElementById("maintenanceSummary");
+const maintenanceFilter = document.getElementById("maintenanceFilter");
+const maintenanceStatusLabels = {
+  agendada: "Agendada",
+  feita: "Feita",
+  pendente: "Pendente",
+  atrasada: "Não feita",
+  vazia: "—"
+};
+let maintenanceFrequency = "weekly";
+let lastMaintenanceCenteredKey = "";
+
+function maintenanceWeekStart(date) {
+  const start = new Date(date);
+  start.setHours(0, 0, 0, 0);
+  const offset = (start.getDay() + 6) % 7; // segunda-feira como início da semana
+  start.setDate(start.getDate() - offset);
+  return start;
+}
+
+function maintenancePeriodKey(frequency, date) {
+  if (frequency === "monthly") {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+  }
+  return toDateKey(maintenanceWeekStart(date));
+}
+
+function maintenancePeriods(frequency) {
+  const today = new Date();
+  if (frequency === "monthly") {
+    return Array.from({ length: 16 }, (_, index) => {
+      const date = new Date(today.getFullYear(), today.getMonth() - 3 + index, 1);
+      return {
+        key: maintenancePeriodKey("monthly", date),
+        top: date.toLocaleDateString("pt-BR", { month: "short" }).replace(".", ""),
+        bottom: String(date.getFullYear()),
+        label: date.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })
+      };
+    });
+  }
+  const firstWeek = maintenanceWeekStart(today);
+  firstWeek.setDate(firstWeek.getDate() - 7 * 8);
+  return Array.from({ length: 30 }, (_, index) => {
+    const start = new Date(firstWeek);
+    start.setDate(firstWeek.getDate() + index * 7);
+    const end = new Date(start);
+    end.setDate(start.getDate() + 6);
+    const format = (date) => date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+    return {
+      key: toDateKey(start),
+      top: format(start),
+      bottom: `a ${format(end)}`,
+      label: `semana de ${format(start)} a ${format(end)}`
+    };
+  });
+}
+
+function maintenanceStatusFor(vehicleId, periodKey, assignment, currentKey) {
+  const record = state.maintenanceRecords?.[maintenanceFrequency]?.[vehicleId]?.[periodKey];
+  if (record?.status === "feita" || record?.status === "agendada") return record.status;
+  const assignedKey = maintenancePeriodKey(maintenanceFrequency, new Date(assignment?.assignedAt || Date.now()));
+  if (periodKey < assignedKey) return "vazia";
+  if (periodKey === currentKey) return "pendente";
+  if (periodKey < currentKey) return "atrasada";
+  return "vazia";
+}
+
+function getMaintenanceVehicleIdsForDriver(driverId) {
+  return Object.entries(state.maintenanceAssignments || {})
+    .filter(([, assignment]) => assignment?.driverId === driverId)
+    .map(([vehicleId]) => vehicleId);
+}
+
+function renderMaintenanceControls() {
+  if (!maintenanceDriverSelect || !maintenanceVehicleSelect) return;
+  const currentDriver = maintenanceDriverSelect.value;
+  const currentVehicle = maintenanceVehicleSelect.value;
+  maintenanceDriverSelect.innerHTML = '<option value="">Selecione um condutor</option>'
+    + state.drivers.map((driver) => `<option value="${safeText(driver.id, "")}">${safeText(formatDriverLabel(driver))}</option>`).join("");
+  if (state.drivers.some((driver) => driver.id === currentDriver)) maintenanceDriverSelect.value = currentDriver;
+
+  const selectedDriverId = maintenanceDriverSelect.value;
+  maintenanceVehicleSelect.innerHTML = '<option value="">Selecione uma viatura</option>'
+    + state.vehicles.map((vehicle) => {
+      const ownerId = state.maintenanceAssignments?.[vehicle.id]?.driverId;
+      const owner = ownerId && ownerId !== selectedDriverId ? state.drivers.find((driver) => driver.id === ownerId) : null;
+      const alreadyMine = ownerId && ownerId === selectedDriverId;
+      const suffix = alreadyMine ? " (já atribuída)" : owner ? ` (com ${owner.name || "outro condutor"})` : "";
+      return `<option value="${safeText(vehicle.id, "")}"${alreadyMine ? " disabled" : ""}>${safeText(formatVehicleLabel(vehicle) + suffix)}</option>`;
+    }).join("");
+  if (state.vehicles.some((vehicle) => vehicle.id === currentVehicle)) maintenanceVehicleSelect.value = currentVehicle;
+
+  if (maintenanceDriverVehicles) {
+    if (!selectedDriverId) {
+      maintenanceDriverVehicles.innerHTML = '<span>—</span>';
+    } else {
+      const vehicleIds = getMaintenanceVehicleIdsForDriver(selectedDriverId);
+      maintenanceDriverVehicles.innerHTML = vehicleIds.length
+        ? vehicleIds.map((vehicleId) => {
+          const vehicle = state.vehicles.find((item) => item.id === vehicleId);
+          const removeButton = hasPermission("scaleEdit")
+            ? `<button type="button" class="ml-0.5 text-slate-400 hover:text-red-600" data-maintenance-unassign="${safeText(vehicleId, "")}" aria-label="Remover viatura do condutor" title="Remover viatura do condutor">✕</button>`
+            : "";
+          return `<span class="chip">${safeText(vehicle ? formatVehicleLabel(vehicle) : "Viatura removida")}${removeButton}</span>`;
+        }).join("")
+        : '<span>Nenhuma viatura.</span>';
+    }
+  }
+}
+
+function centerMaintenanceCurrent() {
+  if (!maintenanceGrid || !maintenanceGrid.clientWidth) return;
+  const currentKey = maintenancePeriodKey(maintenanceFrequency, new Date());
+  const cell = maintenanceGrid.querySelector(`.maintenance-period-header[data-period="${currentKey}"]`);
+  if (!cell) return;
+  maintenanceGrid.scrollLeft = Math.max(0, cell.offsetLeft - (maintenanceGrid.clientWidth - cell.offsetWidth) / 2);
+  lastMaintenanceCenteredKey = `${maintenanceFrequency}:${currentKey}`;
+}
+
+function renderMaintenance() {
+  if (!maintenanceGrid) return;
+  renderMaintenanceControls();
+  const canEdit = hasPermission("scaleEdit");
+  maintenanceEditor?.classList.toggle("hidden", !canEdit);
+  document.querySelectorAll("[data-maintenance-frequency]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.maintenanceFrequency === maintenanceFrequency));
+  });
+  if (maintenanceTitle) maintenanceTitle.textContent = maintenanceFrequency === "monthly" ? "Manutenção mensal" : "Manutenção semanal";
+  if (!hasPermission("scaleView") && !canEdit) {
+    maintenanceGrid.innerHTML = '<p class="py-8 text-center text-sm text-slate-500">Você não tem permissão para visualizar a escala de manutenção.</p>';
+    return;
+  }
+
+  const assignments = Object.entries(state.maintenanceAssignments || {})
+    .map(([vehicleId, assignment]) => ({ vehicleId, ...assignment }))
+    .filter((assignment) => assignment.driverId);
+  const driverIds = [...new Set(assignments.map((assignment) => assignment.driverId))];
+  const periods = maintenancePeriods(maintenanceFrequency);
+  const currentKey = maintenancePeriodKey(maintenanceFrequency, new Date());
+  const currentPeriod = periods.find((period) => period.key === currentKey);
+  const pendingNow = assignments.filter((assignment) =>
+    maintenanceStatusFor(assignment.vehicleId, currentKey, assignment, currentKey) !== "feita").length;
+  if (maintenanceSummary) {
+    maintenanceSummary.textContent = assignments.length
+      ? `${driverIds.length} condutor(es) · ${assignments.length} viatura(s) · ${pendingNow} sem manutenção feita ${maintenanceFrequency === "monthly" ? "neste mês" : "nesta semana"}${currentPeriod ? ` (${currentPeriod.label})` : ""}`
+      : "";
+  }
+  if (!assignments.length) {
+    maintenanceGrid.innerHTML = '<p class="py-8 text-center text-sm text-slate-500">Nenhuma viatura atribuída.</p>';
+    return;
+  }
+
+  const previousScrollLeft = maintenanceGrid.scrollLeft;
+  const header = periods.map((period) => {
+    const isCurrent = period.key === currentKey;
+    return `<th class="maintenance-period-header ${isCurrent ? "scale-today" : ""} border-b border-l border-slate-200 px-2 py-2 text-center" data-period="${safeText(period.key, "")}"><span class="block text-[11px] font-medium uppercase text-slate-600">${safeText(period.top)}</span><span class="block text-[11px] text-slate-500">${isCurrent ? (maintenanceFrequency === "monthly" ? "Mês atual" : "Semana atual") : safeText(period.bottom)}</span></th>`;
+  }).join("");
+
+  const sortedDrivers = driverIds
+    .map((driverId) => ({ driverId, driver: state.drivers.find((driver) => driver.id === driverId) }))
+    .sort((a, b) => (a.driver?.number || "").localeCompare(b.driver?.number || "", "pt-BR", { numeric: true })
+      || (a.driver?.name || "").localeCompare(b.driver?.name || "", "pt-BR"));
+
+  const maintenanceQuery = normalizeText(maintenanceFilter?.value || "");
+  const rows = sortedDrivers.map(({ driverId, driver }) => {
+    const driverMatches = !maintenanceQuery || normalizeText(driver ? formatDriverLabel(driver) : "").includes(maintenanceQuery);
+    const driverAssignments = assignments
+      .filter((assignment) => assignment.driverId === driverId)
+      .map((assignment) => ({ ...assignment, vehicle: state.vehicles.find((vehicle) => vehicle.id === assignment.vehicleId) }))
+      .filter((assignment) => driverMatches || normalizeText(formatVehicleLabel(assignment.vehicle)).includes(maintenanceQuery))
+      .sort((a, b) => formatVehicleLabel(a.vehicle).localeCompare(formatVehicleLabel(b.vehicle), "pt-BR", { numeric: true }));
+    if (!driverAssignments.length) return "";
+    const driverRow = `<tr class="maintenance-driver-row"><th class="scale-person-cell sticky left-0 z-10 border-b border-slate-200 px-3 py-2 text-left"><span class="block truncate font-semibold text-slate-900">${safeText(driver ? formatDriverLabel(driver) : "Condutor removido")}</span><span class="block text-[11px] font-normal text-slate-500">${driverAssignments.length} viatura(s)</span></th><th class="border-b border-slate-200" colspan="${periods.length}"></th></tr>`;
+    const vehicleRows = driverAssignments.map((assignment) => {
+      const cells = periods.map((period) => {
+        const status = maintenanceStatusFor(assignment.vehicleId, period.key, assignment, currentKey);
+        const label = maintenanceStatusLabels[status];
+        const content = `<span>${label}</span>`;
+        return `<td class="scale-cell border-b border-l border-slate-200 p-1 text-center">${canEdit
+          ? `<button type="button" class="maintenance-cell" data-status="${status}" data-maintenance-cell data-vehicle-id="${safeText(assignment.vehicleId, "")}" data-driver-id="${safeText(driverId, "")}" data-period="${safeText(period.key, "")}" aria-label="${safeText(`${formatVehicleLabel(assignment.vehicle)}, ${period.label}: ${label}`)}">${content}</button>`
+          : `<div class="maintenance-cell" data-status="${status}">${content}</div>`}</td>`;
+      }).join("");
+      const removeButton = canEdit
+        ? `<button type="button" class="scale-remove-button mt-1 inline-flex items-center gap-1 text-xs" data-maintenance-unassign="${safeText(assignment.vehicleId, "")}"><i data-lucide="x" class="h-3 w-3" aria-hidden="true"></i>Remover</button>`
+        : "";
+      return `<tr class="scale-row"><th class="scale-person-cell sticky left-0 z-10 border-b border-slate-200 px-3 py-2 pl-6 text-left"><span class="block truncate font-medium text-slate-900">${safeText(assignment.vehicle?.eb || "Viatura removida")}</span><span class="block truncate text-xs text-slate-500">${safeText(assignment.vehicle?.model, "Sem modelo")}</span>${removeButton}</th>${cells}</tr>`;
+    }).join("");
+    return driverRow + vehicleRows;
+  }).join("");
+
+  const body = rows || `<tr><td colspan="${periods.length + 1}" class="sticky left-0 px-3 py-6 text-left text-sm text-slate-500">Nada encontrado.</td></tr>`;
+  maintenanceGrid.innerHTML = `<table class="border-separate border-spacing-0 text-sm"><thead><tr><th class="scale-person-cell sticky left-0 z-20 border-b border-slate-200 px-3 py-2 text-left">Condutor / viatura</th>${header}</tr></thead><tbody>${body}</tbody></table>`;
+  refreshIcons();
+  const centerKey = `${maintenanceFrequency}:${currentKey}`;
+  const shouldCenter = lastMaintenanceCenteredKey !== centerKey;
+  requestAnimationFrame(() => {
+    if (shouldCenter) centerMaintenanceCurrent();
+    else maintenanceGrid.scrollLeft = previousScrollLeft;
+  });
+}
+
+maintenanceDriverSelect?.addEventListener("change", renderMaintenanceControls);
+maintenanceFilter?.addEventListener("input", renderMaintenance);
+document.getElementById("scaleFilter")?.addEventListener("input", renderScaleCalendar);
+
+document.querySelectorAll("[data-maintenance-frequency]").forEach((button) => {
+  button.addEventListener("click", () => {
+    maintenanceFrequency = button.dataset.maintenanceFrequency === "monthly" ? "monthly" : "weekly";
+    renderMaintenance();
+  });
+});
+
+maintenanceAssignForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!requirePermission("scaleEdit")) return;
+  const driver = state.drivers.find((item) => item.id === maintenanceDriverSelect.value);
+  const vehicle = state.vehicles.find((item) => item.id === maintenanceVehicleSelect.value);
+  if (!driver || !vehicle) return showPopup("Selecione o condutor e a viatura.", "error");
+  const currentOwnerId = state.maintenanceAssignments?.[vehicle.id]?.driverId;
+  if (currentOwnerId === driver.id) return showPopup("Esta viatura já está com este condutor.", "info");
+  if (currentOwnerId) {
+    const owner = state.drivers.find((item) => item.id === currentOwnerId);
+    if (!await confirmPopup(`A viatura ${formatVehicleLabel(vehicle)} está com ${owner?.name || "outro condutor"}. Deseja passá-la para ${driver.name || "este condutor"}?`)) return;
+  }
+  try {
+    await update(ref(db, `maintenanceAssignments/${vehicle.id}`), {
+      driverId: driver.id,
+      assignedAt: Date.now(),
+      assignedBy: auth.currentUser?.uid || ""
+    });
+    maintenanceVehicleSelect.value = "";
+    showPopup(`${formatVehicleLabel(vehicle)} atribuída a ${driver.name || "condutor"}.`, "success");
+  } catch (error) {
+    showPopup(`Não foi possível atribuir a viatura: ${error.message}`, "error");
+  }
+});
+
+async function unassignMaintenanceVehicle(vehicleId) {
+  if (!requirePermission("scaleEdit")) return;
+  const vehicle = state.vehicles.find((item) => item.id === vehicleId);
+  if (!await confirmPopup(`Remover ${vehicle ? formatVehicleLabel(vehicle) : "esta viatura"} do condutor? O histórico de manutenção da viatura é mantido.`)) return;
+  try {
+    await remove(ref(db, `maintenanceAssignments/${vehicleId}`));
+    showPopup("Viatura removida do condutor.", "success");
+  } catch (error) {
+    showPopup(`Não foi possível remover a viatura: ${error.message}`, "error");
+  }
+}
+
+maintenanceDriverVehicles?.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-maintenance-unassign]");
+  if (button) void unassignMaintenanceVehicle(button.dataset.maintenanceUnassign);
+});
+
+maintenanceGrid?.addEventListener("click", async (event) => {
+  const unassignButton = event.target.closest("[data-maintenance-unassign]");
+  if (unassignButton) {
+    await unassignMaintenanceVehicle(unassignButton.dataset.maintenanceUnassign);
+    return;
+  }
+  const cell = event.target.closest("[data-maintenance-cell]");
+  if (!cell || !requirePermission("scaleEdit")) return;
+  const { vehicleId, driverId, period } = cell.dataset;
+  const path = ref(db, `maintenanceRecords/${maintenanceFrequency}/${vehicleId}/${period}`);
+  const currentStatus = state.maintenanceRecords?.[maintenanceFrequency]?.[vehicleId]?.[period]?.status;
+  try {
+    if (currentStatus === "feita") {
+      await remove(path);
+    } else {
+      await update(path, {
+        status: currentStatus === "agendada" ? "feita" : "agendada",
+        driverId,
+        updatedAt: Date.now(),
+        updatedBy: auth.currentUser?.uid || ""
+      });
+    }
+  } catch (error) {
+    showPopup(`Não foi possível atualizar a manutenção: ${error.message}`, "error");
+  }
 });
 
 const currencyFormatter = new Intl.NumberFormat("pt-BR", {
@@ -957,12 +1413,21 @@ function setActiveSection(sectionId) {
     item.classList.toggle("text-accent", item.dataset.target === sectionId);
     item.classList.toggle("is-active", item.dataset.target === sectionId);
   });
+  const activeNavGroup = document.querySelector(`.nav-item[data-target="${sectionId}"]`)?.closest("[data-nav-group]");
+  if (activeNavGroup) setNavGroupExpanded(activeNavGroup, true);
 
   pageTitle.textContent = sectionTitles[sectionId] || "Dashboard";
   toggleSidebar(false);
 
   if (sectionId === "scale") {
-    requestAnimationFrame(centerScaleToday);
+    requestAnimationFrame(() => {
+      centerScaleToday();
+      if (scaleCenterSelectedDay) centerScaleSelectedDay();
+    });
+  }
+
+  if (sectionId === "maintenance") {
+    requestAnimationFrame(centerMaintenanceCurrent);
   }
 
   if (sectionId === "cautela") {
@@ -1013,6 +1478,48 @@ const inventorySignatureCanvas = document.getElementById("inventorySignature");
 let inventorySignaturePad = null;
 let activeInventoryTab = "query";
 const inventoryCleanupInFlight = new Set();
+const inventoryLoanStock = document.getElementById("inventoryLoanStock");
+const inventoryStockLabels = { "nao-blindado": "Não blindado", blindado: "Blindado" };
+const inventoryLoanTypeLabels = { permanente: "Permanente", consumivel: "Consumível" };
+
+function itemStock(item) {
+  return item?.stock === "blindado" ? "blindado" : "nao-blindado";
+}
+
+function loanTypeOf(record) {
+  return record?.loanType === "consumivel" ? "consumivel" : "permanente";
+}
+
+function getSavedInventoryStock() {
+  try {
+    return localStorage.getItem("pmt.inventory.stock") === "blindado" ? "blindado" : "nao-blindado";
+  } catch {
+    return "nao-blindado";
+  }
+}
+
+let activeInventoryStock = getSavedInventoryStock();
+if (inventoryLoanStock) inventoryLoanStock.value = activeInventoryStock;
+
+function stockChip(stock) {
+  return stock === "blindado" ? '<span class="chip" data-kind="blindado">Blindado</span>' : "";
+}
+
+function loanTypeChip(loanType) {
+  return `<span class="chip" data-kind="${loanType}">${inventoryLoanTypeLabels[loanType]}</span>`;
+}
+
+function setInventoryStock(stock) {
+  activeInventoryStock = stock === "blindado" ? "blindado" : "nao-blindado";
+  try { localStorage.setItem("pmt.inventory.stock", activeInventoryStock); } catch {}
+  Object.keys(inventoryFilterValues).forEach((key) => { inventoryFilterValues[key] = ""; });
+  renderInventory();
+}
+
+document.querySelectorAll("[data-inventory-stock]").forEach((button) => {
+  button.addEventListener("click", () => setInventoryStock(button.dataset.inventoryStock));
+});
+inventoryLoanStock?.addEventListener("change", renderInventory);
 
 async function cleanupEmptyInventoryItems() {
   if (!hasPermission("inventoryView")) return;
@@ -1101,9 +1608,10 @@ function prepareInventorySignature() {
 
 function renderInventoryFilterControls() {
   if (!inventoryFilterControls) return;
+  const stockItems = state.inventoryItems.filter((item) => itemStock(item) === activeInventoryStock);
   inventoryFilterControls.innerHTML = inventoryVisibleFilters.map((key) => {
     const field = inventoryFilterFields[key];
-    const values = [...new Set(state.inventoryItems.map((item) => String(field.value(item) || "").trim()).filter(Boolean))]
+    const values = [...new Set(stockItems.map((item) => String(field.value(item) || "").trim()).filter(Boolean))]
       .sort((a, b) => a.localeCompare(b, "pt-BR", {numeric: true, sensitivity: "base"}));
     const selected = values.some((value) => normalizeText(value) === normalizeText(inventoryFilterValues[key]))
       ? inventoryFilterValues[key]
@@ -1117,9 +1625,24 @@ function renderInventoryFilterControls() {
 }
 
 function renderInventory() {
-  const items = [...state.inventoryItems].sort((a, b) => (a.name || "").localeCompare(b.name || "", "pt-BR"));
+  const allItems = [...state.inventoryItems].sort((a, b) => (a.name || "").localeCompare(b.name || "", "pt-BR"));
+  const items = allItems.filter((item) => itemStock(item) === activeInventoryStock);
   const openLoans = state.inventoryLoans.filter((loan) => loan.status === "aberto" || loan.status === "processando").sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   const query = normalizeText(inventorySearch?.value || "");
+  document.querySelectorAll("[data-inventory-stock]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.inventoryStock === activeInventoryStock));
+  });
+  const stockSummary = document.getElementById("inventoryStockSummary");
+  if (stockSummary) {
+    const units = items.reduce((sum, item) => sum + Number(item.totalQuantity || 0), 0);
+    stockSummary.textContent = `Estoque ${inventoryStockLabels[activeInventoryStock].toLowerCase()}: ${items.length} item(ns), ${units} unidade(s)`;
+  }
+  const registerStockLabel = document.getElementById("inventoryRegisterStockLabel");
+  if (registerStockLabel) {
+    registerStockLabel.textContent = inventoryStockLabels[activeInventoryStock];
+    if (activeInventoryStock === "blindado") registerStockLabel.dataset.kind = "blindado";
+    else delete registerStockLabel.dataset.kind;
+  }
   renderInventoryFilterControls();
   const filteredItems = items.filter((item) => {
     const matchesQuery = normalizeText([item.name, item.ficha, item.originalCode, item.parallelCode, item.vehicle, item.group, item.location || item.code, item.simatEx].join(" ")).includes(query);
@@ -1137,9 +1660,10 @@ function renderInventory() {
       ? `<div class="flex flex-wrap gap-2"><button type="button" class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-accent shadow-sm transition hover:border-accent hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2" data-inventory-edit="${safeText(item.id, "")}" aria-label="Editar ${safeText(item.name, "item")}">Editar</button><button type="button" class="inline-flex items-center rounded-lg border border-accent bg-accent px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-accent-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2" data-inventory-entry="${safeText(item.id, "")}" aria-label="Registrar entrada para ${safeText(item.name, "item")}">＋ Entrada</button></div>`
       : "—";
     return `<tr class="border-b border-slate-100"><td class="px-2 py-3"><span class="font-medium">${safeText(item.name, "Item")}</span><span class="block text-xs text-slate-500">${safeText(details, "Local não informado")}</span></td><td class="px-2 py-3">${Math.max(0, total - loaned)}</td><td class="px-2 py-3">${loaned}</td><td class="px-2 py-3">${total}</td><td class="px-2 py-3">${actions}</td></tr>`;
-  }).join("") : `<tr><td colspan="5" class="px-2 py-6 text-center text-slate-500">${query ? "Nenhum item encontrado." : "Estoque vazio. Cadastre o primeiro item."}</td></tr>`;
+  }).join("") : `<tr><td colspan="5" class="px-2 py-6 text-center text-slate-500">${query ? "Nenhum item encontrado." : `Estoque ${inventoryStockLabels[activeInventoryStock].toLowerCase()} vazio. Cadastre o primeiro item.`}</td></tr>`;
 
-  const availableItems = items.filter((item) => Number(item.totalQuantity || 0) > Number(item.loanedQuantity || 0));
+  const loanStock = inventoryLoanStock?.value === "blindado" ? "blindado" : "nao-blindado";
+  const availableItems = allItems.filter((item) => itemStock(item) === loanStock && Number(item.totalQuantity || 0) > Number(item.loanedQuantity || 0));
   const loanQuery = normalizeText(inventoryLoanSearch?.value || "");
   const searchableLoanItems = availableItems.filter((item) => normalizeText([
     item.name, item.ficha, item.originalCode, item.parallelCode, item.vehicle,
@@ -1153,33 +1677,38 @@ function renderInventory() {
   inventoryItemSelect.disabled = !searchableLoanItems.length;
   const loanSubmit = inventoryLoanForm?.querySelector('button[type="submit"]');
   if (loanSubmit) loanSubmit.disabled = !searchableLoanItems.length;
-  const writeOffSelect = document.getElementById("inventoryWriteOffItem");
-  const selectedWriteOffId = writeOffSelect?.value;
-  if (writeOffSelect) {
-    writeOffSelect.innerHTML = availableItems.length
-      ? availableItems.map((item) => `<option value="${safeText(item.id, "")}">${safeText(item.name, "Item")} · ${Number(item.totalQuantity || 0) - Number(item.loanedQuantity || 0)} disponível(is)</option>`).join("")
-      : `<option value="">Nenhum item disponível</option>`;
-    if (availableItems.some((item) => item.id === selectedWriteOffId)) writeOffSelect.value = selectedWriteOffId;
-    writeOffSelect.disabled = !availableItems.length;
-    document.querySelector('#inventoryWriteOffForm button[type="submit"]').disabled = !availableItems.length;
-  }
-
   inventoryLoansBody.innerHTML = openLoans.length ? openLoans.map((loan) => {
     const signature = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(loan.signatureData || "")
       ? `<img class="inventory-signature-image" src="${loan.signatureData}" alt="Assinatura de ${safeText(loan.person, "responsável")}" />`
       : "Assinatura indisponível";
-    return `<tr class="border-b border-slate-100"><td class="px-2 py-3"><span class="font-medium">${safeText(loan.itemName, "Item")}</span><span class="block text-xs text-slate-500">${safeText(loan.person, "Responsável")}</span><span class="block text-xs text-slate-500">${safeText(loan.purpose, "")}</span></td><td class="px-2 py-3">${Number(loan.quantity || 0)}</td><td class="px-2 py-3">${safeText(new Date(loan.createdAt || Date.now()).toLocaleString("pt-BR"))}</td><td class="px-2 py-3">${signature}</td><td class="px-2 py-3">${loan.status === "aberto" && hasPermission("cautelaReturn") ? `<button type="button" class="rounded-md border border-slate-200 px-2 py-1 text-xs font-medium text-accent hover:bg-slate-50" data-inventory-return="${safeText(loan.id, "")}">Registrar descautela</button>` : loan.status === "processando" ? "Processando" : "—"}</td></tr>`;
+    return `<tr class="border-b border-slate-100"><td class="px-2 py-3"><span class="font-medium">${safeText(loan.itemName, "Item")}</span> ${stockChip(loan.stock)}<span class="block text-xs text-slate-500">${safeText(loan.person, "Responsável")}</span><span class="block text-xs text-slate-500">${safeText(loan.purpose, "")}</span></td><td class="px-2 py-3">${Number(loan.quantity || 0)}</td><td class="px-2 py-3">${safeText(new Date(loan.createdAt || Date.now()).toLocaleString("pt-BR"))}</td><td class="px-2 py-3">${signature}</td><td class="px-2 py-3">${loan.status === "aberto" && hasPermission("cautelaReturn") ? `<button type="button" class="rounded-md border border-slate-200 px-2 py-1 text-xs font-medium text-accent hover:bg-slate-50" data-inventory-return="${safeText(loan.id, "")}">Registrar descautela</button>` : loan.status === "processando" ? "Processando" : "—"}</td></tr>`;
   }).join("") : `<tr><td colspan="5" class="px-2 py-6 text-center text-slate-500">Nenhuma cautela em aberto.</td></tr>`;
   const movements = state.inventoryMovements.filter((movement) => movement.type === "cautela")
     .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 100);
+  const formatDateTimeCell = (timestamp) => {
+    const date = new Date(timestamp);
+    return `<span class="block">${safeText(date.toLocaleDateString("pt-BR"))}</span><span class="block text-xs text-slate-500">${safeText(date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }))}</span>`;
+  };
   inventoryHistoryBody.innerHTML = movements.length ? movements.map((movement) => {
     const relatedLoan = state.inventoryLoans.find((loan) => loan.id === movement.loanId);
     const loanSignature = movement.signatureData || relatedLoan?.signatureData || "";
     const signature = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(loanSignature)
       ? `<img class="inventory-signature-image" src="${loanSignature}" alt="Assinatura de ${safeText(movement.person, "responsável")}" />`
       : "—";
-    return `<tr class="border-b border-slate-100"><td class="px-2 py-3"><span class="font-medium">${safeText(movement.itemName, "Item")}</span>${movement.person ? `<span class="block text-xs text-slate-500">${safeText(movement.person)}</span>` : ""}</td><td class="px-2 py-3">${Number(movement.quantity || 0)}</td><td class="px-2 py-3">${safeText(new Date(movement.createdAt || Date.now()).toLocaleString("pt-BR"))}</td><td class="px-2 py-3">${signature}</td></tr>`;
-  }).join("") : `<tr><td colspan="4" class="px-2 py-6 text-center text-slate-500">Nenhuma cautela registrada.</td></tr>`;
+    const loanType = loanTypeOf(relatedLoan || movement);
+    const stock = relatedLoan?.stock || movement.stock;
+    let returnCell;
+    if (loanType === "consumivel") {
+      returnCell = '<span class="text-xs text-slate-500">Consumido, sem devolução</span>';
+    } else if (relatedLoan?.returnedAt) {
+      returnCell = formatDateTimeCell(relatedLoan.returnedAt);
+    } else if (relatedLoan?.status === "processando") {
+      returnCell = '<span class="text-xs text-slate-500">Processando</span>';
+    } else {
+      returnCell = '<span class="status-pill">Em aberto</span>';
+    }
+    return `<tr class="border-b border-slate-100"><td class="px-2 py-3"><span class="font-medium">${safeText(movement.itemName, "Item")}</span> ${stockChip(stock)}${movement.person ? `<span class="block text-xs text-slate-500">${safeText(movement.person)}</span>` : ""}</td><td class="px-2 py-3">${loanTypeChip(loanType)}</td><td class="px-2 py-3">${Number(movement.quantity || 0)}</td><td class="px-2 py-3">${formatDateTimeCell(movement.createdAt || Date.now())}</td><td class="px-2 py-3">${returnCell}</td><td class="px-2 py-3">${signature}</td></tr>`;
+  }).join("") : `<tr><td colspan="6" class="px-2 py-6 text-center text-slate-500">Nenhuma cautela registrada.</td></tr>`;
   applyPermissionUi();
 }
 
@@ -1240,6 +1769,7 @@ inventoryItemForm?.addEventListener("submit", async (event) => {
         location: location || current?.location || current?.code || "",
         notes: notes || current?.notes || "",
         ...fields,
+        stock: match ? itemStock(current) : activeInventoryStock,
         totalQuantity: Number(current?.totalQuantity || 0) + quantity,
         loanedQuantity: Number(current?.loanedQuantity || 0),
         createdAt: current?.createdAt || now,
@@ -1255,30 +1785,6 @@ inventoryItemForm?.addEventListener("submit", async (event) => {
     showPopup("Entrada de estoque registrada.", "success");
   } catch (error) {
     showPopup(`Não foi possível salvar a entrada: ${error.message}`, "error");
-  }
-});
-
-document.getElementById("inventoryWriteOffForm")?.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  if (!requirePermission("inventoryEdit")) return;
-  const form = event.currentTarget;
-  const itemId = document.getElementById("inventoryWriteOffItem").value;
-  const quantity = Number(document.getElementById("inventoryWriteOffQuantity").value);
-  const item = state.inventoryItems.find((entry) => entry.id === itemId);
-  if (!item || !Number.isInteger(quantity) || quantity < 1) return showPopup("Confira o item e a quantidade da baixa.", "error");
-  if (!await confirmPopup(`Baixar ${quantity} unidade(s) de ${item.name}?`)) return;
-  const itemRef = ref(db, `inventory/items/${itemId}`);
-  try {
-    const result = await runTransaction(itemRef, (current) => {
-      if (!current || Number(current.totalQuantity || 0) - Number(current.loanedQuantity || 0) < quantity) return;
-      return { ...current, totalQuantity: Number(current.totalQuantity || 0) - quantity, updatedAt: Date.now() };
-    });
-    if (!result.committed) return showPopup("Não há saldo disponível suficiente para a baixa.", "error");
-    form.reset();
-    document.getElementById("inventoryWriteOffQuantity").value = "1";
-    showPopup("Baixa registrada no estoque.", "success");
-  } catch (error) {
-    showPopup(`Não foi possível registrar a baixa: ${error.message}`, "error");
   }
 });
 
@@ -1298,7 +1804,8 @@ inventoryItemsBody?.addEventListener("click", async (event) => {
       simatEx: item.simatEx || "",
       location: item.location || item.code || "",
       unitPrice: item.unitPrice || "",
-      notes: item.notes || ""
+      notes: item.notes || "",
+      stock: itemStock(item)
     };
     Object.entries(fields).forEach(([name, value]) => {
       inventoryEditForm.querySelector(`[name="${name}"]`).value = value;
@@ -1361,7 +1868,8 @@ inventoryEditForm?.addEventListener("submit", async (event) => {
     simatEx: inventoryEditForm.querySelector('[name="simatEx"]').value.trim(),
     location: inventoryEditForm.querySelector('[name="location"]').value.trim(),
     unitPrice: inventoryEditForm.querySelector('[name="unitPrice"]').value.trim(),
-    notes: inventoryEditForm.querySelector('[name="notes"]').value.trim()
+    notes: inventoryEditForm.querySelector('[name="notes"]').value.trim(),
+    stock: inventoryEditForm.querySelector('[name="stock"]').value === "blindado" ? "blindado" : "nao-blindado"
   };
   if (!name || !Number.isInteger(totalQuantity) || totalQuantity < Math.max(1, Number(item.loanedQuantity || 0))) {
     return showPopup("Informe o nome do item e um saldo total inteiro que não seja menor que a quantidade cautelada.", "error");
@@ -1400,27 +1908,35 @@ inventoryLoanForm?.addEventListener("submit", async (event) => {
   const quantity = Number(document.getElementById("inventoryLoanQuantity").value);
   const item = state.inventoryItems.find((entry) => entry.id === itemId);
   if (!item || !person || !Number.isInteger(quantity) || quantity < 1) return showPopup("Confira o item, responsável e quantidade.", "error");
+  const loanType = inventoryLoanForm.querySelector('[name="inventoryLoanType"]:checked')?.value === "consumivel" ? "consumivel" : "permanente";
+  const isConsumable = loanType === "consumivel";
+  const stock = itemStock(item);
   const signatureData = inventorySignaturePad.toDataURL("image/png");
   const itemRef = ref(db, `inventory/items/${itemId}`);
   try {
+    // Permanente: fica cautelado até a descautela. Consumível: sai do saldo total e não volta.
     const result = await runTransaction(itemRef, (current) => {
       if (!current) return;
       const total = Number(current.totalQuantity || 0);
       const loaned = Number(current.loanedQuantity || 0);
       if (total - loaned < quantity) return;
-      return { ...current, loanedQuantity: loaned + quantity, updatedAt: Date.now() };
+      return isConsumable
+        ? { ...current, totalQuantity: total - quantity, loanedQuantity: loaned, updatedAt: Date.now() }
+        : { ...current, loanedQuantity: loaned + quantity, updatedAt: Date.now() };
     });
     if (!result.committed) return showPopup("Não há quantidade disponível suficiente para essa cautela.", "error");
     const now = Date.now();
     const loanRecord = {
       itemId,
-      itemName: result.snapshot.val().name || item.name,
+      itemName: result.snapshot.val()?.name || item.name,
       person,
       purpose,
       quantity,
+      loanType,
+      stock,
       signatureData,
       signedBy: auth.currentUser?.email || "",
-      status: "aberto",
+      status: isConsumable ? "consumido" : "aberto",
       createdAt: now,
       createdBy: auth.currentUser?.uid || ""
     };
@@ -1436,20 +1952,31 @@ inventoryLoanForm?.addEventListener("submit", async (event) => {
           itemName: loanRecord.itemName,
           person,
           quantity,
+          loanType,
+          stock,
           createdAt: now,
           createdBy: auth.currentUser?.uid || ""
         }
       });
     } catch (error) {
-      await runTransaction(itemRef, (current) => current
-        ? { ...current, loanedQuantity: Math.max(0, Number(current.loanedQuantity || 0) - quantity), updatedAt: Date.now() }
-        : current);
+      await runTransaction(itemRef, (current) => {
+        if (isConsumable) {
+          return current
+            ? { ...current, totalQuantity: Number(current.totalQuantity || 0) + quantity, updatedAt: Date.now() }
+            : { ...result.snapshot.val(), totalQuantity: quantity, loanedQuantity: 0, updatedAt: Date.now() };
+        }
+        return current
+          ? { ...current, loanedQuantity: Math.max(0, Number(current.loanedQuantity || 0) - quantity), updatedAt: Date.now() }
+          : current;
+      });
       throw error;
     }
     inventoryLoanForm.reset();
+    if (inventoryLoanStock) inventoryLoanStock.value = stock;
     document.getElementById("inventoryLoanQuantity").value = "1";
     inventorySignaturePad.clear();
-    showPopup("Cautela assinada e registrada.", "success");
+    renderInventory();
+    showPopup(isConsumable ? "Cautela de consumível registrada; o saldo foi baixado." : "Cautela assinada e registrada.", "success");
   } catch (error) {
     showPopup(`Não foi possível registrar a cautela: ${error.message}`, "error");
   }
@@ -2625,6 +3152,44 @@ document.querySelectorAll(".mobile-nav-item").forEach((item) => {
   item.addEventListener("click", () => setActiveSection(item.dataset.target));
 });
 
+const navGroupStorageKey = "pmt.nav.collapsedGroups";
+
+function getCollapsedNavGroups() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(navGroupStorageKey) || "[]");
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+}
+
+function setNavGroupExpanded(group, expanded) {
+  group.querySelector(".nav-group-toggle")?.setAttribute("aria-expanded", String(expanded));
+}
+
+function updateNavGroupVisibility() {
+  document.querySelectorAll("[data-nav-group]").forEach((group) => {
+    const hasVisibleItem = Array.from(group.querySelectorAll(".nav-item")).some((item) => !item.classList.contains("hidden"));
+    group.classList.toggle("hidden", !hasVisibleItem);
+  });
+}
+
+(function initNavGroups() {
+  const collapsed = new Set(getCollapsedNavGroups());
+  document.querySelectorAll("[data-nav-group]").forEach((group) => {
+    setNavGroupExpanded(group, !collapsed.has(group.dataset.navGroup));
+    group.querySelector(".nav-group-toggle")?.addEventListener("click", (event) => {
+      const toggle = event.currentTarget;
+      const expanded = toggle.getAttribute("aria-expanded") !== "true";
+      setNavGroupExpanded(group, expanded);
+      const current = new Set(getCollapsedNavGroups());
+      if (expanded) current.delete(group.dataset.navGroup);
+      else current.add(group.dataset.navGroup);
+      try { localStorage.setItem(navGroupStorageKey, JSON.stringify([...current])); } catch {}
+    });
+  });
+})();
+
 document.querySelectorAll(".quick-link").forEach((button) => {
   if (!button.classList.contains("calendar-icon-button")) {
     button.classList.add(
@@ -3067,9 +3632,10 @@ function attachUserAccessListener(user) {
     applyAccessVisibility();
     applyPermissionUi();
     renderScaleCategories();
-    scaleCategoryForm?.classList.toggle("hidden", !hasPermission("scaleEdit"));
+    scaleCategoryForm?.closest(".scale-toolbar-block")?.classList.toggle("hidden", !hasPermission("scaleEdit"));
     scaleMemberEditor?.classList.toggle("hidden", !hasPermission("scaleEdit"));
     renderScaleCalendar();
+    renderMaintenance();
 
     if (!isAdmin) {
       if (activeSectionId === "users") setActiveSection("dashboard");
@@ -3104,6 +3670,7 @@ function attachDataListeners() {
       renderVehiclesTable();
       updateVehicleSelects();
       renderVehicleHistory();
+      renderMaintenance();
       updateDashboard(activeSectionId === "dashboard");
       renderGeneralSearch();
       applyPermissionUi();
@@ -3113,6 +3680,7 @@ function attachDataListeners() {
       renderDriversTable();
       updateDriverSelects();
       renderScaleDriverOptions();
+      renderMaintenance();
       updateDashboard(activeSectionId === "dashboard");
       renderGeneralSearch();
       applyPermissionUi();
@@ -3142,6 +3710,18 @@ function attachDataListeners() {
       renderScaleCategories();
       attachScaleCategoryListeners();
       renderScaleCalendar();
+    }),
+    listen("scaleDayTypes", "scaleView", (snapshot) => {
+      state.scaleDayTypes = snapshot.val() || {};
+      renderScaleCalendar();
+    }),
+    listen("maintenanceAssignments", "scaleView", (snapshot) => {
+      state.maintenanceAssignments = snapshot.val() || {};
+      renderMaintenance();
+    }),
+    listen("maintenanceRecords", "scaleView", (snapshot) => {
+      state.maintenanceRecords = snapshot.val() || {};
+      renderMaintenance();
     }),
     listen("inventory/items", "inventoryView", (snapshot) => {
       state.inventoryItems = toArray(snapshot);
@@ -3182,6 +3762,9 @@ onAuthStateChanged(auth, (user) => {
     state.scaleCategories = [];
     state.scaleMembers = [];
     state.scaleServices = {};
+    state.scaleDayTypes = {};
+    state.maintenanceAssignments = {};
+    state.maintenanceRecords = {};
     activeScaleCategoryId = "";
     state.inventoryItems = [];
     state.inventoryLoans = [];
