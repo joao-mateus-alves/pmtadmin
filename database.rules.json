@@ -74,6 +74,24 @@
         }
       }
     },
+    "arranchamento": {
+      "$week": {
+        ".read": "auth != null && root.child('users').child(auth.uid).child('active').val() === true && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('permissions/arranchamentoManage').val() === true)",
+        "$userId": {
+          ".read": "auth != null && root.child('users').child(auth.uid).child('active').val() === true && ($userId === auth.uid || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('permissions/arranchamentoManage').val() === true)",
+          ".write": "auth != null && root.child('users').child(auth.uid).child('active').val() === true && ($userId === auth.uid || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('permissions/arranchamentoManage').val() === true)",
+          ".validate": "newData.hasChildren(['uid', 'name', 'email', 'schedule', 'createdAt', 'updatedAt']) && newData.child('uid').val() === $userId && newData.child('name').isString() && newData.child('email').isString() && newData.child('schedule').hasChildren() && newData.child('createdAt').isNumber() && newData.child('updatedAt').isNumber()",
+          "schedule": {
+            "$date": {
+              ".validate": "newData.hasChildren(['breakfast', 'lunch', 'dinner']) && (newData.child('breakfast').val() === true || newData.child('lunch').val() === true || newData.child('dinner').val() === true)",
+              "$meal": {
+                ".validate": "($meal === 'breakfast' || $meal === 'lunch' || $meal === 'dinner') && newData.isBoolean()"
+              }
+            }
+          }
+        }
+      }
+    },
     "inventory": {
       "items": {
         ".read": "auth != null && root.child('users').child(auth.uid).child('active').val() === true && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('permissions/inventoryView').val() === true || root.child('users').child(auth.uid).child('permissions/inventoryEdit').val() === true || root.child('users').child(auth.uid).child('permissions/cautelaView').val() === true || root.child('users').child(auth.uid).child('permissions/cautelaCreate').val() === true || root.child('users').child(auth.uid).child('permissions/cautelaReturn').val() === true)",

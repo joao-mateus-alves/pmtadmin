@@ -33,7 +33,9 @@ const state = {
   workOrders: [],
   inventoryItems: [],
   inventoryLoans: [],
-  inventoryMovements: []
+  inventoryMovements: [],
+  arranchamentoEntries: [],
+  arranchamentoMine: null
 };
 
 let missionCalendarDate = new Date();
@@ -43,11 +45,12 @@ let missionWeeklyDate = new Date();
 missionWeeklyDate.setDate(missionWeeklyDate.getDate() - missionWeeklyDate.getDay());
 
 const dataSectionIds = ["dashboard", "search", "vehicles", "drivers", "missions", "monthlyCalendar", "workOrders"];
-const sectionIds = ["dashboard", "users", "scale", "maintenance", "inventory", "cautela", "account", "search", "vehicles", "drivers", "missions", "monthlyCalendar", "workOrders"];
+const sectionIds = ["dashboard", "users", "scale", "arranchamento", "maintenance", "inventory", "cautela", "account", "search", "vehicles", "drivers", "missions", "monthlyCalendar", "workOrders"];
 const sectionTitles = {
   dashboard: "Dashboard",
   users: "Usuários",
   scale: "Escala de serviço",
+  arranchamento: "Arranchamento semanal",
   maintenance: "Escala de manutenção",
   inventory: "Estoque",
   cautela: "Cautela",
@@ -61,6 +64,8 @@ const sectionTitles = {
 };
 
 let activeSectionId = "dashboard";
+let arranchamentoWeekStart = getArranchamentoWeekStart(new Date());
+let arranchamentoUnsubscribe = null;
 let scaleStartDate = new Date();
 scaleStartDate.setHours(0, 0, 0, 0);
 const scaleIsMobile = window.matchMedia("(max-width: 767px)").matches;
@@ -134,7 +139,8 @@ const permissionInputs = {
   inventoryEdit: document.getElementById("permissionInventoryEdit"),
   cautelaView: document.getElementById("permissionCautelaView"),
   cautelaCreate: document.getElementById("permissionCautelaCreate"),
-  cautelaReturn: document.getElementById("permissionCautelaReturn")
+  cautelaReturn: document.getElementById("permissionCautelaReturn"),
+  arranchamentoManage: document.getElementById("permissionArranchamentoManage")
 };
 const editPermissionInputs = {
   view: document.getElementById("editPermissionView"),
@@ -147,7 +153,8 @@ const editPermissionInputs = {
   inventoryEdit: document.getElementById("editPermissionInventoryEdit"),
   cautelaView: document.getElementById("editPermissionCautelaView"),
   cautelaCreate: document.getElementById("editPermissionCautelaCreate"),
-  cautelaReturn: document.getElementById("editPermissionCautelaReturn")
+  cautelaReturn: document.getElementById("editPermissionCautelaReturn"),
+  arranchamentoManage: document.getElementById("editPermissionArranchamentoManage")
 };
 
 let dataUnsubscribers = [];
@@ -296,7 +303,8 @@ const permissionNames = {
   inventoryEdit: "cadastrar e editar itens, ajustar quantidades e registrar entradas",
   cautelaView: "visualizar cautelas",
   cautelaCreate: "registrar cautelas",
-  cautelaReturn: "registrar descautelas"
+  cautelaReturn: "registrar descautelas",
+  arranchamentoManage: "gerenciar o arranchamento"
 };
 
 function hasPermission(permission) {
@@ -333,6 +341,7 @@ function canAccessSection(sectionId) {
   if (sectionId === "scale" || sectionId === "maintenance") return hasPermission("scaleView") || hasPermission("scaleEdit");
   if (sectionId === "inventory") return hasPermission("inventoryView") || hasPermission("inventoryEdit");
   if (sectionId === "cautela") return hasPermission("cautelaView") || hasPermission("cautelaCreate") || hasPermission("cautelaReturn");
+  if (sectionId === "arranchamento") return currentUserProfile.active !== false;
   if (dataSectionIds.includes(sectionId)) return hasPermission("view");
   return true;
 }
@@ -407,8 +416,8 @@ function applyPermissionUi() {
 document.getElementById("userRole")?.addEventListener("change", (event) => {
   const isAdmin = event.target.value === "admin";
   setPermissionInputs(permissionInputs, isAdmin
-    ? { view: true, scaleView: true, create: true, edit: true, delete: true, scaleEdit: true, inventoryView: true, inventoryEdit: true, cautelaView: true, cautelaCreate: true, cautelaReturn: true }
-    : { view: true, scaleView: true, create: false, edit: false, delete: false, scaleEdit: false, inventoryView: false, inventoryEdit: false, cautelaView: false, cautelaCreate: false, cautelaReturn: false });
+    ? { view: true, scaleView: true, create: true, edit: true, delete: true, scaleEdit: true, inventoryView: true, inventoryEdit: true, cautelaView: true, cautelaCreate: true, cautelaReturn: true, arranchamentoManage: true }
+    : { view: true, scaleView: true, create: false, edit: false, delete: false, scaleEdit: false, inventoryView: false, inventoryEdit: false, cautelaView: false, cautelaCreate: false, cautelaReturn: false, arranchamentoManage: false });
   Object.values(permissionInputs).forEach((input) => { if (input) input.disabled = isAdmin; });
 });
 
@@ -574,7 +583,7 @@ usersTableBody?.addEventListener("click", async (event) => {
     selectedPermissionsUserId = item.id;
     userPermissionsTarget.textContent = `${item.name || "Sem nome"} (${item.email || "sem e-mail"})`;
     setPermissionInputs(editPermissionInputs, item.role === "admin"
-      ? { view: true, scaleView: true, create: true, edit: true, delete: true, scaleEdit: true, inventoryView: true, inventoryEdit: true, cautelaView: true, cautelaCreate: true, cautelaReturn: true }
+      ? { view: true, scaleView: true, create: true, edit: true, delete: true, scaleEdit: true, inventoryView: true, inventoryEdit: true, cautelaView: true, cautelaCreate: true, cautelaReturn: true, arranchamentoManage: true }
       : {
         view: item.permissions?.view !== false,
         scaleView: item.permissions?.scaleView === true || item.permissions?.scaleEdit === true || (item.permissions?.scaleView === undefined && item.permissions?.view !== false),
@@ -586,7 +595,8 @@ usersTableBody?.addEventListener("click", async (event) => {
         inventoryEdit: item.permissions?.inventoryEdit === true,
         cautelaView: item.permissions?.cautelaView === true,
         cautelaCreate: item.permissions?.cautelaCreate === true,
-        cautelaReturn: item.permissions?.cautelaReturn === true
+        cautelaReturn: item.permissions?.cautelaReturn === true,
+        arranchamentoManage: item.permissions?.arranchamentoManage === true
       });
     Object.values(editPermissionInputs).forEach((input) => { if (input) input.disabled = false; });
     userPermissionsPanel?.classList.remove("hidden");
@@ -1379,6 +1389,257 @@ maintenanceGrid?.addEventListener("click", async (event) => {
   } catch (error) {
     showPopup(`Não foi possível atualizar a manutenção: ${error.message}`, "error");
   }
+});
+
+const arranchamentoWeekTitle = document.getElementById("arranchamentoWeekTitle");
+const arranchamentoSignupForm = document.getElementById("arranchamentoSignupForm");
+const arranchamentoSignupName = document.getElementById("arranchamentoSignupName");
+const arranchamentoDays = document.getElementById("arranchamentoDays");
+const arranchamentoSignupStatus = document.getElementById("arranchamentoSignupStatus");
+const arranchamentoCancelSignup = document.getElementById("arranchamentoCancelSignup");
+const arranchamentoManagerPanel = document.getElementById("arranchamentoManagerPanel");
+const arranchamentoCount = document.getElementById("arranchamentoCount");
+const arranchamentoTableBody = document.getElementById("arranchamentoTableBody");
+const arranchamentoExport = document.getElementById("arranchamentoExport");
+const arranchamentoMeals = [
+  { key: "breakfast", label: "Café da manhã" },
+  { key: "lunch", label: "Almoço" },
+  { key: "dinner", label: "Janta" }
+];
+
+function getArranchamentoWeekStart(date) {
+  const start = new Date(date);
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+  return start;
+}
+
+function getArranchamentoWeekKey(date = arranchamentoWeekStart) {
+  return toDateKey(date);
+}
+
+function isArranchamentoManager() {
+  return hasPermission("arranchamentoManage");
+}
+
+function formatArranchamentoWeek() {
+  const end = new Date(arranchamentoWeekStart);
+  end.setDate(end.getDate() + 6);
+  const format = (date) => date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  return `${format(arranchamentoWeekStart)} a ${format(end)} de ${end.getFullYear()}`;
+}
+
+function getArranchamentoScheduleFromForm() {
+  const schedule = {};
+  arranchamentoDays?.querySelectorAll("input[data-arranchamento-meal]:checked").forEach((input) => {
+    const dateKey = input.dataset.date;
+    if (!schedule[dateKey]) {
+      schedule[dateKey] = Object.fromEntries(arranchamentoMeals.map((meal) => [meal.key, false]));
+    }
+    schedule[dateKey][input.dataset.arranchamentoMeal] = true;
+  });
+  return schedule;
+}
+
+function formatArranchamentoSchedule(schedule) {
+  if (!schedule || !Object.keys(schedule).length) return "Refeições não especificadas";
+  return Object.entries(schedule).sort(([a], [b]) => a.localeCompare(b)).map(([dateKey, meals]) => {
+    const date = fromDateKey(dateKey);
+    const day = date.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
+    const selected = arranchamentoMeals.filter((meal) => meals?.[meal.key] === true).map((meal) => meal.label);
+    return selected.length ? `<span class="block"><strong>${safeText(day)} ${date.getDate()}</strong>: ${safeText(selected.join(", "))}</span>` : "";
+  }).filter(Boolean).join("");
+}
+
+function renderArranchamento() {
+  if (!arranchamentoWeekTitle) return;
+  const weekKey = getArranchamentoWeekKey();
+  const thisWeekKey = getArranchamentoWeekKey(getArranchamentoWeekStart(new Date()));
+  const editableWeek = weekKey >= thisWeekKey;
+  const manager = isArranchamentoManager();
+  const mine = manager
+    ? state.arranchamentoEntries.find((entry) => entry.uid === auth.currentUser?.uid)
+    : state.arranchamentoMine;
+
+  arranchamentoWeekTitle.textContent = `Semana de ${formatArranchamentoWeek()}`;
+  document.getElementById("arranchamentoThisWeek").classList.toggle("hidden", weekKey === thisWeekKey);
+  arranchamentoManagerPanel?.classList.toggle("hidden", !manager);
+
+  if (arranchamentoSignupName && document.activeElement !== arranchamentoSignupName) {
+    arranchamentoSignupName.value = mine?.name || currentUserProfile?.name || auth.currentUser?.email?.split("@")[0] || "";
+  }
+  if (arranchamentoDays) {
+    arranchamentoDays.innerHTML = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(arranchamentoWeekStart);
+      date.setDate(date.getDate() + index);
+      const dateKey = toDateKey(date);
+      const weekday = date.toLocaleDateString("pt-BR", { weekday: "long" });
+      const dayName = `${weekday.charAt(0).toLocaleUpperCase("pt-BR")}${weekday.slice(1)}`;
+      const selectedMeals = mine?.schedule?.[dateKey] || {};
+      return `<fieldset class="rounded-lg border border-slate-200 p-3">
+        <legend class="px-1 text-sm font-semibold">${safeText(dayName)} <span class="font-normal text-slate-500">${date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}</span></legend>
+        <div class="mt-1 space-y-1.5">${arranchamentoMeals.map((meal) => `<label class="flex items-center gap-2 text-sm text-slate-600">
+          <input type="checkbox" data-arranchamento-meal="${meal.key}" data-date="${dateKey}" ${selectedMeals[meal.key] === true ? "checked" : ""} ${editableWeek ? "" : "disabled"} class="rounded border-slate-300 text-accent focus:ring-accent" />
+          ${meal.label}
+        </label>`).join("")}</div>
+      </fieldset>`;
+    }).join("");
+  }
+  if (arranchamentoSignupStatus) {
+    arranchamentoSignupStatus.textContent = mine
+      ? "Você está inscrito nesta semana."
+      : editableWeek ? "Você ainda não está inscrito nesta semana." : "O período de inscrição desta semana já passou.";
+    arranchamentoSignupStatus.className = `text-sm ${mine ? "text-emerald-700" : "text-slate-500"}`;
+  }
+  const signupButton = arranchamentoSignupForm?.querySelector("button[type=submit]");
+  if (signupButton) {
+    signupButton.disabled = !editableWeek;
+    signupButton.textContent = mine ? "Atualizar inscrição" : "Confirmar arranchamento";
+  }
+  if (arranchamentoSignupName) arranchamentoSignupName.disabled = !editableWeek;
+  if (arranchamentoCancelSignup) {
+    arranchamentoCancelSignup.classList.toggle("hidden", !mine);
+    arranchamentoCancelSignup.disabled = !editableWeek;
+  }
+
+  if (manager && arranchamentoTableBody) {
+    const entries = [...state.arranchamentoEntries].sort((a, b) => (a.name || "").localeCompare(b.name || "", "pt-BR"));
+    arranchamentoCount.textContent = `${entries.length} ${entries.length === 1 ? "inscrito" : "inscritos"}`;
+    arranchamentoExport.disabled = entries.length === 0;
+    arranchamentoTableBody.innerHTML = entries.length
+      ? entries.map((entry, index) => `<tr class="border-t border-slate-100">
+          <td class="py-3 pr-4">${index + 1}</td>
+          <td class="py-3 pr-4 font-medium">${safeText(entry.name, "Sem nome")}</td>
+          <td class="py-3 pr-4">${formatArranchamentoSchedule(entry.schedule)}</td>
+          <td class="py-3 pr-4">${safeText(entry.email)}</td>
+          <td class="py-3 pr-4">${entry.createdAt ? new Date(entry.createdAt).toLocaleDateString("pt-BR") : "-"}</td>
+          <td class="py-3 text-right"><button type="button" class="text-sm text-red-600 hover:underline" data-arranchamento-remove="${safeText(entry.uid, "")}">Remover</button></td>
+        </tr>`).join("")
+      : '<tr><td colspan="6" class="py-6 text-center text-slate-500">Ninguém se inscreveu nesta semana.</td></tr>';
+  }
+}
+
+function attachArranchamentoListener(user) {
+  arranchamentoUnsubscribe?.();
+  arranchamentoUnsubscribe = null;
+  state.arranchamentoEntries = [];
+  state.arranchamentoMine = null;
+  renderArranchamento();
+
+  const weekPath = `arranchamento/${getArranchamentoWeekKey()}`;
+  const path = isArranchamentoManager() ? weekPath : `${weekPath}/${user.uid}`;
+  arranchamentoUnsubscribe = onValue(ref(db, path), (snapshot) => {
+    if (isArranchamentoManager()) {
+      state.arranchamentoEntries = Object.entries(snapshot.val() || {}).map(([uid, entry]) => ({ ...entry, uid }));
+      state.arranchamentoMine = state.arranchamentoEntries.find((entry) => entry.uid === user.uid) || null;
+    } else {
+      state.arranchamentoMine = snapshot.val() || null;
+      state.arranchamentoEntries = state.arranchamentoMine ? [{ ...state.arranchamentoMine, uid: user.uid }] : [];
+    }
+    renderArranchamento();
+  }, (error) => showPopup(`Falha ao carregar o arranchamento: ${error.message}`, "error"));
+}
+
+function changeArranchamentoWeek(offset) {
+  arranchamentoWeekStart.setDate(arranchamentoWeekStart.getDate() + offset * 7);
+  if (auth.currentUser && currentUserProfile?.active !== false) attachArranchamentoListener(auth.currentUser);
+}
+
+document.getElementById("arranchamentoPrevWeek")?.addEventListener("click", () => changeArranchamentoWeek(-1));
+document.getElementById("arranchamentoNextWeek")?.addEventListener("click", () => changeArranchamentoWeek(1));
+document.getElementById("arranchamentoThisWeek")?.addEventListener("click", () => {
+  arranchamentoWeekStart = getArranchamentoWeekStart(new Date());
+  if (auth.currentUser && currentUserProfile?.active !== false) attachArranchamentoListener(auth.currentUser);
+});
+
+arranchamentoSignupForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const user = auth.currentUser;
+  const name = arranchamentoSignupName?.value.trim();
+  if (!user || !name || !currentUserProfile || currentUserProfile.active === false) return;
+  if (getArranchamentoWeekKey() < getArranchamentoWeekKey(getArranchamentoWeekStart(new Date()))) return;
+
+  const schedule = getArranchamentoScheduleFromForm();
+  if (!Object.keys(schedule).length) {
+    showPopup("Selecione ao menos um dia e uma refeição.", "error");
+    return;
+  }
+  const existing = state.arranchamentoMine;
+  const now = Date.now();
+  try {
+    await update(ref(db, `arranchamento/${getArranchamentoWeekKey()}/${user.uid}`), {
+      uid: user.uid,
+      name,
+      email: currentUserProfile.email || user.email || "",
+      schedule,
+      createdAt: existing?.createdAt || now,
+      updatedAt: now
+    });
+    showPopup("Arranchamento confirmado.", "success");
+  } catch (error) {
+    showPopup(`Não foi possível confirmar o arranchamento: ${error.message}`, "error");
+  }
+});
+
+arranchamentoCancelSignup?.addEventListener("click", async () => {
+  const user = auth.currentUser;
+  if (!user || !state.arranchamentoMine || getArranchamentoWeekKey() < getArranchamentoWeekKey(getArranchamentoWeekStart(new Date()))) return;
+  if (!await confirmPopup("Deseja cancelar sua inscrição nesta semana?")) return;
+  try {
+    await remove(ref(db, `arranchamento/${getArranchamentoWeekKey()}/${user.uid}`));
+    showPopup("Inscrição cancelada.", "success");
+  } catch (error) {
+    showPopup(`Não foi possível cancelar a inscrição: ${error.message}`, "error");
+  }
+});
+
+arranchamentoTableBody?.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-arranchamento-remove]");
+  const uid = button?.dataset.arranchamentoRemove;
+  if (!uid || !isArranchamentoManager()) return;
+  if (!await confirmPopup("Remover esta pessoa da relação semanal?")) return;
+  try {
+    await remove(ref(db, `arranchamento/${getArranchamentoWeekKey()}/${uid}`));
+  } catch (error) {
+    showPopup(`Não foi possível remover a inscrição: ${error.message}`, "error");
+  }
+});
+
+arranchamentoExport?.addEventListener("click", () => {
+  if (!isArranchamentoManager()) return;
+  const entries = [...state.arranchamentoEntries].sort((a, b) => (a.name || "").localeCompare(b.name || "", "pt-BR"));
+  const quote = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+  const csvCell = (value) => {
+    const text = String(value ?? "");
+    return quote(/^\s*[=+\-@]/.test(text) ? `'${text}` : text);
+  };
+  const rows = [["Semana", "Nº", "Nome", ...Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(arranchamentoWeekStart);
+    day.setDate(day.getDate() + index);
+    return day.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "2-digit" });
+  }), "E-mail", "Inscrito em"]];
+  entries.forEach((entry, index) => rows.push([
+    formatArranchamentoWeek(),
+    index + 1,
+    entry.name || "",
+    ...Array.from({ length: 7 }, (_, dayIndex) => {
+      const day = new Date(arranchamentoWeekStart);
+      day.setDate(day.getDate() + dayIndex);
+      const meals = entry.schedule?.[toDateKey(day)] || {};
+      return arranchamentoMeals.filter((meal) => meals[meal.key] === true).map((meal) => meal.label).join(", ");
+    }),
+    entry.email || "",
+    entry.createdAt ? new Date(entry.createdAt).toLocaleDateString("pt-BR") : ""
+  ]));
+  const csv = `\ufeff${rows.map((row) => row.map(csvCell).join(";")).join("\r\n")}`;
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `arranchamento-${getArranchamentoWeekKey()}.csv`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
 const currencyFormatter = new Intl.NumberFormat("pt-BR", {
@@ -3715,8 +3976,12 @@ document.getElementById("workOrdersTableBody")?.addEventListener("click", async 
 
 function detachDataListeners() {
   detachScaleCategoryListeners();
+  arranchamentoUnsubscribe?.();
+  arranchamentoUnsubscribe = null;
   dataUnsubscribers.forEach((unsubscribe) => unsubscribe());
   dataUnsubscribers = [];
+  state.arranchamentoEntries = [];
+  state.arranchamentoMine = null;
 }
 
 function detachUserAccessListeners() {
@@ -3779,10 +4044,13 @@ function attachUserAccessListener(user) {
       if (!currentUserProfile || currentUserProfile.active === false) {
         setAuthMessage("Seu acesso ainda não foi liberado pelo administrador.");
         await signOut(auth);
+        return;
       }
+      attachArranchamentoListener(user);
       return;
     }
 
+    attachArranchamentoListener(user);
     if (!managedUsersUnsubscribe) {
       managedUsersUnsubscribe = onValue(ref(db, "users"), (usersSnapshot) => {
         state.users = toArray(usersSnapshot);

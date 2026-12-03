@@ -1992,6 +1992,10 @@
               <i data-lucide="wrench" aria-hidden="true"></i>
               Escala de manutenção
             </button>
+            <button class="nav-item" data-target="arranchamento" data-title="Arranchamento semanal">
+              <i data-lucide="utensils" aria-hidden="true"></i>
+              Arranchamento semanal
+            </button>
           </div>
         </div>
         <div class="nav-group" data-nav-group="material">
@@ -2067,6 +2071,7 @@
         <button class="mobile-nav-item" data-target="workOrders" aria-label="Operações" title="Operações"><i data-lucide="route" aria-hidden="true"></i><span>Operações</span></button>
         <button class="mobile-nav-item" data-target="scale" aria-label="Escala de serviço" title="Escala de serviço"><i data-lucide="calendar-range" aria-hidden="true"></i><span>Escala</span></button>
         <button class="mobile-nav-item" data-target="maintenance" aria-label="Escala de manutenção" title="Escala de manutenção"><i data-lucide="wrench" aria-hidden="true"></i><span>Manutenção</span></button>
+        <button class="mobile-nav-item" data-target="arranchamento" aria-label="Arranchamento semanal" title="Arranchamento semanal"><i data-lucide="utensils" aria-hidden="true"></i><span>Arranchamento</span></button>
         <button class="mobile-nav-item" data-target="inventory" aria-label="Estoque" title="Estoque"><i data-lucide="boxes" aria-hidden="true"></i><span>Estoque</span></button>
         <button class="mobile-nav-item" data-target="cautela" aria-label="Cautela" title="Cautela"><i data-lucide="clipboard-signature" aria-hidden="true"></i><span>Cautela</span></button>
         <button class="mobile-nav-item" data-target="users" aria-label="Usuários" title="Usuários"><i data-lucide="users" aria-hidden="true"></i><span>Usuários</span></button>
@@ -2231,6 +2236,7 @@
                   <label class="flex items-center gap-2 text-sm text-slate-600"><input id="permissionCautelaView" type="checkbox" class="rounded border-slate-300 text-accent focus:ring-accent" /> Visualizar cautelas</label>
                   <label class="flex items-center gap-2 text-sm text-slate-600"><input id="permissionCautelaCreate" type="checkbox" class="rounded border-slate-300 text-accent focus:ring-accent" /> Registrar cautelas</label>
                   <label class="flex items-center gap-2 text-sm text-slate-600"><input id="permissionCautelaReturn" type="checkbox" class="rounded border-slate-300 text-accent focus:ring-accent" /> Registrar descautelas</label>
+                  <label class="flex items-center gap-2 text-sm text-slate-600"><input id="permissionArranchamentoManage" type="checkbox" class="rounded border-slate-300 text-accent focus:ring-accent" /> Gerenciar arranchamento e exportar relação</label>
                 </fieldset>
                 <p id="userMessage" class="hidden rounded-md px-3 py-2 text-sm" role="alert"></p>
                 <button type="submit" class="w-full rounded-md bg-accent px-4 py-2 font-semibold text-white transition hover:bg-accent-dark">
@@ -2276,6 +2282,7 @@
                 <label class="flex items-center gap-2 text-sm text-slate-600"><input id="editPermissionCautelaView" type="checkbox" class="rounded border-slate-300 text-accent focus:ring-accent" /> Visualizar cautelas</label>
                 <label class="flex items-center gap-2 text-sm text-slate-600"><input id="editPermissionCautelaCreate" type="checkbox" class="rounded border-slate-300 text-accent focus:ring-accent" /> Registrar cautelas</label>
                 <label class="flex items-center gap-2 text-sm text-slate-600"><input id="editPermissionCautelaReturn" type="checkbox" class="rounded border-slate-300 text-accent focus:ring-accent" /> Registrar descautelas</label>
+                <label class="flex items-center gap-2 text-sm text-slate-600"><input id="editPermissionArranchamentoManage" type="checkbox" class="rounded border-slate-300 text-accent focus:ring-accent" /> Gerenciar arranchamento e exportar relação</label>
                 <div class="flex justify-end gap-3 pt-2">
                   <button id="cancelUserPermissions" type="button" class="rounded-md border border-slate-200 px-4 py-2 text-sm text-slate-600 hover:border-accent hover:text-accent">Cancelar</button>
                   <button type="submit" class="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-dark">Salvar permissões</button>
@@ -2340,6 +2347,66 @@
               </div>
               <div id="scaleDayView" class="hidden"></div>
               <div id="scaleCalendarGrid" class="overflow-x-auto"></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="arranchamento" data-section class="hidden">
+          <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <h2 class="text-2xl font-semibold">Arranchamento semanal</h2>
+              <p class="text-sm text-slate-500">Escolha os dias e as refeições em que vai se arranchar nesta semana.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="arranchamentoPrevWeek" type="button" class="calendar-icon-button">Semana anterior</button>
+              <button id="arranchamentoThisWeek" type="button" class="calendar-icon-button hidden">Semana atual</button>
+              <button id="arranchamentoNextWeek" type="button" class="calendar-icon-button">Próxima semana</button>
+            </div>
+          </div>
+
+          <div class="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)]">
+            <div class="h-fit rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+              <h3 id="arranchamentoWeekTitle" class="mb-4 text-lg font-semibold">Semana</h3>
+              <p id="arranchamentoSignupStatus" class="mb-4 text-sm text-slate-500" aria-live="polite"></p>
+              <form id="arranchamentoSignupForm" class="space-y-3">
+                <div>
+                  <label for="arranchamentoSignupName" class="text-sm text-slate-600">Nome para a relação</label>
+                  <input id="arranchamentoSignupName" required maxlength="120" autocomplete="name" class="mt-1 w-full rounded-md border border-slate-200 px-3 py-2" />
+                </div>
+                <fieldset>
+                  <legend class="mb-2 text-sm font-medium text-slate-700">Dias e refeições</legend>
+                  <div id="arranchamentoDays" class="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3"></div>
+                </fieldset>
+                <div class="flex flex-wrap gap-2">
+                  <button type="submit" class="rounded-md bg-accent px-4 py-2 font-semibold text-white hover:bg-accent-dark">Confirmar arranchamento</button>
+                  <button id="arranchamentoCancelSignup" type="button" class="hidden rounded-md border border-red-200 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50">Cancelar inscrição</button>
+                </div>
+              </form>
+            </div>
+
+            <div id="arranchamentoManagerPanel" class="hidden rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+              <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 class="text-lg font-semibold">Relação semanal</h3>
+                  <p id="arranchamentoCount" class="text-sm text-slate-500">0 inscritos</p>
+                </div>
+                <button id="arranchamentoExport" type="button" disabled class="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50">Exportar relação CSV</button>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full min-w-[760px] text-left text-sm">
+                  <thead class="text-slate-500">
+                    <tr>
+                      <th class="pb-2 pr-4">Nº</th>
+                      <th class="pb-2 pr-4">Nome</th>
+                      <th class="pb-2 pr-4">Dias / refeições</th>
+                      <th class="pb-2 pr-4">E-mail</th>
+                      <th class="pb-2 pr-4">Inscrito em</th>
+                      <th class="pb-2 text-right">Ação</th>
+                    </tr>
+                  </thead>
+                  <tbody id="arranchamentoTableBody"></tbody>
+                </table>
+              </div>
             </div>
           </div>
         </section>
