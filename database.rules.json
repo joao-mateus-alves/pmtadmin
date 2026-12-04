@@ -92,6 +92,12 @@
         }
       }
     },
+    "peculioAttendance": {
+      "$date": {
+        ".read": "auth != null && root.child('users').child(auth.uid).child('active').val() === true && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('permissions/view').val() === true || root.child('users').child(auth.uid).child('permissions/edit').val() === true)",
+        ".write": "auth != null && root.child('users').child(auth.uid).child('active').val() === true && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('permissions/edit').val() === true)"
+      }
+    },
     "inventory": {
       "items": {
         ".read": "auth != null && root.child('users').child(auth.uid).child('active').val() === true && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('permissions/inventoryView').val() === true || root.child('users').child(auth.uid).child('permissions/inventoryEdit').val() === true || root.child('users').child(auth.uid).child('permissions/cautelaView').val() === true || root.child('users').child(auth.uid).child('permissions/cautelaCreate').val() === true || root.child('users').child(auth.uid).child('permissions/cautelaReturn').val() === true)",

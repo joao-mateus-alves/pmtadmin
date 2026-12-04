@@ -14,6 +14,7 @@ import {
   push,
   get,
   onValue,
+  set,
   update,
   remove,
   runTransaction
@@ -35,7 +36,8 @@ const state = {
   inventoryLoans: [],
   inventoryMovements: [],
   arranchamentoEntries: [],
-  arranchamentoMine: null
+  arranchamentoMine: null,
+  peculioAttendance: {}
 };
 
 let missionCalendarDate = new Date();
@@ -44,12 +46,13 @@ missionCalendarDate.setDate(1);
 let missionWeeklyDate = new Date();
 missionWeeklyDate.setDate(missionWeeklyDate.getDate() - missionWeeklyDate.getDay());
 
-const dataSectionIds = ["dashboard", "search", "vehicles", "drivers", "missions", "monthlyCalendar", "workOrders"];
-const sectionIds = ["dashboard", "users", "scale", "arranchamento", "maintenance", "inventory", "cautela", "account", "search", "vehicles", "drivers", "missions", "monthlyCalendar", "workOrders"];
+const dataSectionIds = ["dashboard", "search", "vehicles", "drivers", "missions", "monthlyCalendar", "workOrders", "peculio"];
+const sectionIds = ["dashboard", "users", "scale", "arranchamento", "maintenance", "inventory", "cautela", "account", "search", "vehicles", "drivers", "missions", "monthlyCalendar", "workOrders", "peculio"];
 const sectionTitles = {
   dashboard: "Dashboard",
   users: "Usuários",
   scale: "Escala de serviço",
+  peculio: "Pecúlio",
   arranchamento: "Arranchamento semanal",
   maintenance: "Escala de manutenção",
   inventory: "Estoque",
@@ -62,10 +65,43 @@ const sectionTitles = {
   monthlyCalendar: "Calendário do mês",
   workOrders: "Operações"
 };
+const peculioMilitaryRoster = [
+  { id: "ricardo-1-ten", rank: "1º TEN", name: "RICARDO" },
+  { id: "cavalheiro-2-sgt", rank: "2º SGT", name: "CAVALHEIRO" },
+  { id: "lucas-souza-2-sgt", rank: "2º SGT", name: "LUCAS SOUZA" },
+  { id: "thalles-3-sgt", rank: "3º SGT", name: "THALLES" },
+  { id: "espindola-3-sgt", rank: "3º SGT", name: "ESPÍNDOLA" },
+  { id: "soares-goncalves-3-sgt", rank: "3º SGT", name: "SOARES GONÇALVES" },
+  { id: "diego-oliveira-3-sgt", rank: "3º SGT", name: "DIEGO OLIVEIRA" },
+  { id: "carvalho-3-sgt", rank: "3º SGT", name: "CARVALHO" },
+  { id: "lucchesi-3-sgt", rank: "3º SGT", name: "LUCCHESI" },
+  { id: "catalani-cb", rank: "CB", name: "CATALANI" },
+  { id: "alisson-oliveira-cb", rank: "CB", name: "ALISSON OLIVEIRA" },
+  { id: "h-matheus-cb", rank: "CB", name: "H MATHEUS" },
+  { id: "santos-cb", rank: "CB", name: "SANTOS" },
+  { id: "joao-reis-cb", rank: "CB", name: "JOÃO REIS" },
+  { id: "vicente-cb", rank: "CB", name: "VICENTE" },
+  { id: "wavylla-cb", rank: "CB", name: "WAVYLLA" },
+  { id: "alves-rocha-cb", rank: "CB", name: "ALVES ROCHA" },
+  { id: "cicero-sd", rank: "SD", name: "CÍCERO" },
+  { id: "hiago-silva-sd", rank: "SD", name: "HIAGO SILVA" },
+  { id: "ricardo-willian-sd", rank: "SD", name: "RICARDO WILLIAN" },
+  { id: "amaro-sd", rank: "SD", name: "AMARO" },
+  { id: "pivatti-sd", rank: "SD", name: "PIVATTI" },
+  { id: "gogoy-sd", rank: "SD", name: "GOGOY" },
+  { id: "patrick-sd", rank: "SD", name: "PATRICK" },
+  { id: "caovilla-sd", rank: "SD", name: "CAOVILLA" },
+  { id: "saraceni-sd", rank: "SD", name: "SARACENI" },
+  { id: "pedro-henrique-sd", rank: "SD", name: "PEDRO HENRIQUE" },
+  { id: "furtado-sd", rank: "SD", name: "FURTADO" },
+  { id: "alves-silva-sd", rank: "SD", name: "ALVES SILVA" },
+  { id: "mateus-silva-sd", rank: "SD", name: "MATEUS SILVA" }
+];
 
 let activeSectionId = "dashboard";
 let arranchamentoWeekStart = getArranchamentoWeekStart(new Date());
 let arranchamentoUnsubscribe = null;
+let peculioAttendanceUnsubscribe = null;
 let scaleStartDate = new Date();
 scaleStartDate.setHours(0, 0, 0, 0);
 const scaleIsMobile = window.matchMedia("(max-width: 767px)").matches;
@@ -99,6 +135,13 @@ const missionCalendarModalSummary = document.getElementById("missionCalendarModa
 const missionCalendarModalList = document.getElementById("missionCalendarModalList");
 const missionCalendarModalClose = document.getElementById("missionCalendarModalClose");
 const missionStatusFilter = document.getElementById("missionStatusFilter");
+const peculioDateInput = document.getElementById("peculioDate");
+const peculioAttendanceForm = document.getElementById("peculioAttendanceForm");
+const peculioAttendanceList = document.getElementById("peculioAttendanceList");
+const peculioMorningCount = document.getElementById("peculioMorningCount");
+const peculioAfternoonCount = document.getElementById("peculioAfternoonCount");
+const peculioSaveButton = document.getElementById("peculioSaveButton");
+if (peculioDateInput) peculioDateInput.value = toDateKey(new Date());
 const authScreen = document.getElementById("authScreen");
 const appShell = document.getElementById("appShell");
 const authForm = document.getElementById("authForm");
@@ -2783,6 +2826,72 @@ function renderDriversTable() {
     .join("");
 }
 
+function updatePeculioCounts() {
+  const morning = peculioAttendanceList?.querySelectorAll('[data-peculio-present="morning"]:checked').length || 0;
+  const afternoon = peculioAttendanceList?.querySelectorAll('[data-peculio-present="afternoon"]:checked').length || 0;
+  if (peculioMorningCount) peculioMorningCount.textContent = String(morning);
+  if (peculioAfternoonCount) peculioAfternoonCount.textContent = String(afternoon);
+}
+
+function renderPeculioAttendance() {
+  if (!peculioAttendanceList) return;
+  const canEditAttendance = hasPermission("edit");
+  if (peculioSaveButton) peculioSaveButton.classList.toggle("hidden", !canEditAttendance);
+  peculioAttendanceList.innerHTML = peculioMilitaryRoster
+    .map((military) => {
+      const attendance = state.peculioAttendance[military.id] || {};
+      const shiftCell = (shift) => {
+        const shiftAttendance = attendance[shift] || {};
+        const present = shiftAttendance.present === true;
+        return `<td class="px-4 py-3 text-center">
+          <label class="inline-flex min-h-10 items-center gap-2 font-medium text-slate-700">
+            <input type="checkbox" data-peculio-present="${shift}" class="h-5 w-5 rounded border-slate-300 text-accent focus:ring-accent" ${present ? "checked" : ""}${canEditAttendance ? "" : " disabled"} />
+            Presente
+          </label>
+        </td>`;
+      };
+      return `<tr data-peculio-id="${military.id}" class="odd:bg-white even:bg-slate-50/60">
+        <td class="whitespace-nowrap px-4 py-3 font-medium text-slate-700">${safeText(military.rank)}</td>
+        <td class="whitespace-nowrap px-4 py-3 font-semibold text-slate-900">${safeText(military.name)}</td>
+        ${shiftCell("morning")}
+        ${shiftCell("afternoon")}
+      </tr>`;
+    })
+    .join("");
+  updatePeculioCounts();
+}
+
+peculioDateInput?.addEventListener("change", attachPeculioAttendanceListener);
+peculioAttendanceList?.addEventListener("change", (event) => {
+  if (!event.target.matches("[data-peculio-present]")) return;
+  updatePeculioCounts();
+});
+
+peculioAttendanceForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!requirePermission("edit")) return;
+  const date = peculioDateInput?.value;
+  if (!date) {
+    showPopup("Selecione uma data para salvar a presença.", "error");
+    return;
+  }
+  const records = {};
+  peculioAttendanceList?.querySelectorAll("[data-peculio-id]").forEach((row) => {
+    const id = row.dataset.peculioId;
+    records[id] = {};
+    ["morning", "afternoon"].forEach((shift) => {
+      const present = row.querySelector(`[data-peculio-present="${shift}"]`).checked;
+      records[id][shift] = { present };
+    });
+  });
+  try {
+    await set(ref(db, `peculioAttendance/${date}`), { records, updatedAt: Date.now() });
+    showPopup("Presença salva com sucesso.", "success");
+  } catch (error) {
+    showPopup(`Falha ao salvar a presença: ${error.message}`, "error");
+  }
+});
+
 
 function renderMissionsTable() {
   const tbody = document.getElementById("missionsTableBody");
@@ -3978,10 +4087,30 @@ function detachDataListeners() {
   detachScaleCategoryListeners();
   arranchamentoUnsubscribe?.();
   arranchamentoUnsubscribe = null;
+  peculioAttendanceUnsubscribe?.();
+  peculioAttendanceUnsubscribe = null;
   dataUnsubscribers.forEach((unsubscribe) => unsubscribe());
   dataUnsubscribers = [];
   state.arranchamentoEntries = [];
   state.arranchamentoMine = null;
+  state.peculioAttendance = {};
+}
+
+function attachPeculioAttendanceListener() {
+  peculioAttendanceUnsubscribe?.();
+  peculioAttendanceUnsubscribe = null;
+  state.peculioAttendance = {};
+  renderPeculioAttendance();
+  const date = peculioDateInput?.value;
+  if (!date || !hasPermission("view")) return;
+  peculioAttendanceUnsubscribe = onValue(
+    ref(db, `peculioAttendance/${date}`),
+    (snapshot) => {
+      state.peculioAttendance = snapshot.val()?.records || {};
+      renderPeculioAttendance();
+    },
+    (error) => showPopup(`Falha ao carregar presença: ${error.message}`, "error")
+  );
 }
 
 function detachUserAccessListeners() {
@@ -4138,6 +4267,7 @@ function attachDataListeners() {
       renderInventory();
     })
   ];
+  attachPeculioAttendanceListener();
 }
 
 onAuthStateChanged(auth, (user) => {

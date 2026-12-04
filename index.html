@@ -1998,6 +1998,18 @@
             </button>
           </div>
         </div>
+        <div class="nav-group" data-nav-group="personnel">
+          <button type="button" class="nav-group-toggle" aria-expanded="true">
+            <span>Pessoal</span>
+            <i data-lucide="chevron-down" class="nav-group-chevron" aria-hidden="true"></i>
+          </button>
+          <div class="nav-group-items">
+            <button class="nav-item" data-target="peculio" data-title="Pecúlio">
+              <i data-lucide="list-checks" aria-hidden="true"></i>
+              Pecúlio
+            </button>
+          </div>
+        </div>
         <div class="nav-group" data-nav-group="material">
           <button type="button" class="nav-group-toggle" aria-expanded="true">
             <span>Material</span>
@@ -2072,6 +2084,7 @@
         <button class="mobile-nav-item" data-target="scale" aria-label="Escala de serviço" title="Escala de serviço"><i data-lucide="calendar-range" aria-hidden="true"></i><span>Escala</span></button>
         <button class="mobile-nav-item" data-target="maintenance" aria-label="Escala de manutenção" title="Escala de manutenção"><i data-lucide="wrench" aria-hidden="true"></i><span>Manutenção</span></button>
         <button class="mobile-nav-item" data-target="arranchamento" aria-label="Arranchamento semanal" title="Arranchamento semanal"><i data-lucide="utensils" aria-hidden="true"></i><span>Arranchamento</span></button>
+        <button class="mobile-nav-item" data-target="peculio" aria-label="Pecúlio" title="Pecúlio"><i data-lucide="list-checks" aria-hidden="true"></i><span>Pecúlio</span></button>
         <button class="mobile-nav-item" data-target="inventory" aria-label="Estoque" title="Estoque"><i data-lucide="boxes" aria-hidden="true"></i><span>Estoque</span></button>
         <button class="mobile-nav-item" data-target="cautela" aria-label="Cautela" title="Cautela"><i data-lucide="clipboard-signature" aria-hidden="true"></i><span>Cautela</span></button>
         <button class="mobile-nav-item" data-target="users" aria-label="Usuários" title="Usuários"><i data-lucide="users" aria-hidden="true"></i><span>Usuários</span></button>
@@ -2349,6 +2362,41 @@
               <div id="scaleCalendarGrid" class="overflow-x-auto"></div>
             </div>
           </div>
+        </section>
+
+        <section id="peculio" data-section class="hidden">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 class="text-2xl font-semibold">PEL_MNT</h2>
+              <p class="text-sm text-slate-500">Registre a presença dos militares pela manhã e à tarde.</p>
+            </div>
+            <label for="peculioDate" class="text-sm font-medium text-slate-600">
+              Data
+              <input id="peculioDate" type="date" required class="mt-1 block rounded-md border border-slate-200 px-3 py-2" />
+            </label>
+          </div>
+          <form id="peculioAttendanceForm" class="mt-6 space-y-4">
+            <div class="flex flex-wrap gap-3 text-sm">
+              <div class="rounded-md border border-slate-200 bg-white px-3 py-2">Manhã: <strong id="peculioMorningCount">0</strong> presentes</div>
+              <div class="rounded-md border border-slate-200 bg-white px-3 py-2">Tarde: <strong id="peculioAfternoonCount">0</strong> presentes</div>
+            </div>
+            <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
+              <table class="w-full min-w-[620px] text-left text-sm">
+                <thead class="bg-slate-100 text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  <tr>
+                    <th class="px-4 py-3">Graduação</th>
+                    <th class="px-4 py-3">Nome de guerra</th>
+                    <th class="px-4 py-3">Manhã</th>
+                    <th class="px-4 py-3">Tarde</th>
+                  </tr>
+                </thead>
+                <tbody id="peculioAttendanceList" class="divide-y divide-slate-200"></tbody>
+              </table>
+            </div>
+            <div class="flex justify-end">
+              <button id="peculioSaveButton" type="submit" class="rounded-md bg-accent px-5 py-2 font-semibold text-white hover:bg-accent-dark">Salvar presença</button>
+            </div>
+          </form>
         </section>
 
         <section id="arranchamento" data-section class="hidden">
