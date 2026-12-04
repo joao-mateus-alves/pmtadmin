@@ -2840,8 +2840,6 @@ function renderPeculioAttendance() {
   peculioAttendanceList.innerHTML = peculioMilitaryRoster
     .map((military) => {
       const attendance = state.peculioAttendance[military.id] || {};
-      const morningPresent = attendance.morning?.present === true;
-      const afternoonPresent = attendance.afternoon?.present === true;
       const shiftCell = (shift) => {
         const shiftAttendance = attendance[shift] || {};
         const present = shiftAttendance.present === true;
@@ -2854,10 +2852,9 @@ function renderPeculioAttendance() {
       };
       const destinationCell = (shift, shiftLabel) => {
         const shiftAttendance = attendance[shift] || {};
-        const present = shiftAttendance.present === true;
         const inputId = `peculio-destination-${military.id}-${shift}`;
-        return `<div data-peculio-destination-container="${shift}" class="${present ? "hidden " : ""}min-w-0">
-          <label for="${inputId}" class="mb-1 block text-xs font-medium text-slate-500">Destino se ausente (${shiftLabel})</label>
+        return `<div data-peculio-destination-container="${shift}" class="min-w-0">
+          <label for="${inputId}" class="mb-1 block text-xs font-medium text-slate-500">Destino (${shiftLabel})</label>
           <input id="${inputId}" data-peculio-destination="${shift}" type="text" maxlength="160" value="${safeText(shiftAttendance.destination, "")}" placeholder="Escreva o destino" class="w-full rounded-md border border-slate-200 px-3 py-2 text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"${canEditAttendance ? "" : " disabled"} />
         </div>`;
       };
@@ -2867,7 +2864,7 @@ function renderPeculioAttendance() {
         ${shiftCell("morning")}
         ${shiftCell("afternoon")}
       </tr>
-      <tr data-peculio-destination-row class="${morningPresent && afternoonPresent ? "hidden " : ""}bg-slate-50">
+      <tr data-peculio-destination-row class="bg-slate-50">
         <td colspan="4" class="px-3 py-3 sm:px-4">
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             ${destinationCell("morning", "manhã")}
@@ -2883,13 +2880,6 @@ function renderPeculioAttendance() {
 peculioDateInput?.addEventListener("change", attachPeculioAttendanceListener);
 peculioAttendanceList?.addEventListener("change", (event) => {
   if (!event.target.matches("[data-peculio-present]")) return;
-  const row = event.target.closest("[data-peculio-id]");
-  const shift = event.target.dataset.peculioPresent;
-  const destinationRow = row?.nextElementSibling;
-  const destinationContainer = destinationRow?.querySelector(`[data-peculio-destination-container="${shift}"]`);
-  destinationContainer?.classList.toggle("hidden", event.target.checked);
-  const hasAbsence = row?.querySelectorAll("[data-peculio-present]:not(:checked)").length > 0;
-  destinationRow?.classList.toggle("hidden", !hasAbsence);
   updatePeculioCounts();
 });
 
@@ -2907,7 +2897,7 @@ peculioAttendanceForm?.addEventListener("submit", async (event) => {
     records[id] = {};
     ["morning", "afternoon"].forEach((shift) => {
       const present = row.querySelector(`[data-peculio-present="${shift}"]`).checked;
-      const destination = present ? "" : row.nextElementSibling.querySelector(`[data-peculio-destination="${shift}"]`).value.trim();
+      const destination = row.nextElementSibling.querySelector(`[data-peculio-destination="${shift}"]`).value.trim();
       records[id][shift] = { present, destination };
     });
   });
