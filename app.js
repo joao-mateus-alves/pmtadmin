@@ -2843,16 +2843,17 @@ function renderPeculioAttendance() {
       const shiftCell = (shift) => {
         const shiftAttendance = attendance[shift] || {};
         const present = shiftAttendance.present === true;
-        return `<td class="px-4 py-3 text-center">
-          <label class="inline-flex min-h-10 items-center gap-2 font-medium text-slate-700">
-            <input type="checkbox" data-peculio-present="${shift}" class="h-5 w-5 rounded border-slate-300 text-accent focus:ring-accent" ${present ? "checked" : ""}${canEditAttendance ? "" : " disabled"} />
-            Presente
+        const shiftLabel = shift === "morning" ? "manhã" : "tarde";
+        return `<td class="px-1 py-3 text-center sm:px-4">
+          <label class="inline-flex min-h-10 items-center justify-center gap-2 font-medium text-slate-700 sm:justify-start">
+            <input type="checkbox" data-peculio-present="${shift}" aria-label="Marcar ${safeText(military.name)} presente pela ${shiftLabel}" class="h-5 w-5 shrink-0 rounded border-slate-300 text-accent focus:ring-accent" ${present ? "checked" : ""}${canEditAttendance ? "" : " disabled"} />
+            <span class="sr-only sm:not-sr-only">Presente</span>
           </label>
         </td>`;
       };
       return `<tr data-peculio-id="${military.id}" class="odd:bg-white even:bg-slate-50/60">
-        <td class="whitespace-nowrap px-4 py-3 font-medium text-slate-700">${safeText(military.rank)}</td>
-        <td class="whitespace-nowrap px-4 py-3 font-semibold text-slate-900">${safeText(military.name)}</td>
+        <td class="break-words px-1.5 py-3 font-medium text-slate-700 sm:px-4">${safeText(military.rank)}</td>
+        <td class="break-words px-1.5 py-3 font-semibold text-slate-900 sm:px-4">${safeText(military.name)}</td>
         ${shiftCell("morning")}
         ${shiftCell("afternoon")}
       </tr>`;
