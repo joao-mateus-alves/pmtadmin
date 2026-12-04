@@ -1444,6 +1444,8 @@ const arranchamentoManagerPanel = document.getElementById("arranchamentoManagerP
 const arranchamentoCount = document.getElementById("arranchamentoCount");
 const arranchamentoTableBody = document.getElementById("arranchamentoTableBody");
 const arranchamentoExport = document.getElementById("arranchamentoExport");
+const arranchamentoExportDate = document.getElementById("arranchamentoExportDate");
+const arranchamentoDailyPdf = document.getElementById("arranchamentoDailyPdf");
 const arranchamentoMeals = [
   { key: "breakfast", label: "Café da manhã" },
   { key: "lunch", label: "Almoço" },
@@ -1547,8 +1549,27 @@ function renderArranchamento() {
 
   if (manager && arranchamentoTableBody) {
     const entries = [...state.arranchamentoEntries].sort((a, b) => (a.name || "").localeCompare(b.name || "", "pt-BR"));
+    if (arranchamentoExportDate) {
+      const previousDate = arranchamentoExportDate.value;
+      const days = Array.from({ length: 7 }, (_, index) => {
+        const date = new Date(arranchamentoWeekStart);
+        date.setDate(date.getDate() + index);
+        return { date, dateKey: toDateKey(date) };
+      });
+      arranchamentoExportDate.innerHTML = days.map(({ date, dateKey }) => {
+        const weekday = date.toLocaleDateString("pt-BR", { weekday: "long" });
+        const dayName = `${weekday.charAt(0).toLocaleUpperCase("pt-BR")}${weekday.slice(1)}`;
+        const dateLabel = date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+        return `<option value="${dateKey}">${safeText(`${dayName} ${dateLabel}`)}</option>`;
+      }).join("");
+      const todayKey = toDateKey(new Date());
+      arranchamentoExportDate.value = days.some(({ dateKey }) => dateKey === previousDate)
+        ? previousDate
+        : days.some(({ dateKey }) => dateKey === todayKey) ? todayKey : days[0].dateKey;
+    }
     arranchamentoCount.textContent = `${entries.length} ${entries.length === 1 ? "inscrito" : "inscritos"}`;
     arranchamentoExport.disabled = entries.length === 0;
+    arranchamentoDailyPdf.disabled = entries.length === 0;
     arranchamentoTableBody.innerHTML = entries.length
       ? entries.map((entry, index) => `<tr class="border-t border-slate-100">
           <td class="py-3 pr-4">${index + 1}</td>
@@ -1683,6 +1704,75 @@ arranchamentoExport?.addEventListener("click", () => {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+arranchamentoDailyPdf?.addEventListener("click", () => {
+  if (!isArranchamentoManager()) return;
+  const dateKey = arranchamentoExportDate?.value;
+  if (!dateKey) {
+    showPopup("Selecione um dia para gerar o arranchamento.", "error");
+    return;
+  }
+  const date = fromDateKey(dateKey);
+  const entries = [...state.arranchamentoEntries]
+    .map((entry) => ({
+      ...entry,
+      meals: arranchamentoMeals
+        .filter((meal) => entry.schedule?.[dateKey]?.[meal.key] === true)
+        .map((meal) => meal.label)
+    }))
+    .filter((entry) => entry.meals.length > 0)
+    .sort((a, b) => (a.name || "").localeCompare(b.name || "", "pt-BR"));
+  const dateLabel = date.toLocaleDateString("pt-BR", {
+    weekday: "long",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric"
+  });
+  const rows = entries.length
+    ? entries.map((entry, index) => `<tr>
+        <td>${index + 1}</td>
+        <td>${safeText(entry.name, "Sem nome")}</td>
+        <td>${safeText(entry.meals.join(", "))}</td>
+      </tr>`).join("")
+    : '<tr><td colspan="3" class="empty">Nenhum inscrito para este dia.</td></tr>';
+  const reportWindow = window.open("", "_blank");
+  if (!reportWindow) {
+    showPopup("Permita a abertura de janelas pop-up para gerar o arranchamento em PDF.", "error");
+    return;
+  }
+
+  reportWindow.addEventListener("load", () => reportWindow.print(), { once: true });
+  reportWindow.document.write(`<!doctype html>
+    <html lang="pt-BR">
+      <head>
+        <meta charset="utf-8">
+        <title>Arranchamento - ${safeText(dateLabel)}</title>
+        <style>
+          @page { size: A4 portrait; margin: 15mm; }
+          * { box-sizing: border-box; }
+          body { color: #172033; font: 12px Arial, sans-serif; margin: 0; }
+          h1 { font-size: 20px; margin: 0 0 16px; text-transform: capitalize; }
+          table { border-collapse: collapse; width: 100%; }
+          th, td { border: 1px solid #cbd5e1; padding: 8px; text-align: left; }
+          th { background: #eaf0f6; }
+          tbody tr { break-inside: avoid; }
+          .number { width: 12%; }
+          .empty { color: #526071; text-align: center; }
+          @media screen {
+            body { margin: 24px auto; max-width: 760px; padding: 0 18px; }
+          }
+        </style>
+      </head>
+      <body>
+        <h1>Arranchamento - ${safeText(dateLabel)}</h1>
+        <table>
+          <thead><tr><th class="number">Nº</th><th>Nome</th><th>Refeição</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </body>
+    </html>`);
+  reportWindow.document.close();
 });
 
 const currencyFormatter = new Intl.NumberFormat("pt-BR", {

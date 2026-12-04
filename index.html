@@ -2438,7 +2438,12 @@
                   <h3 class="text-lg font-semibold">Relação semanal</h3>
                   <p id="arranchamentoCount" class="text-sm text-slate-500">0 inscritos</p>
                 </div>
-                <button id="arranchamentoExport" type="button" disabled class="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50">Exportar relação CSV</button>
+                <div class="flex flex-wrap items-center gap-2">
+                  <label for="arranchamentoExportDate" class="text-sm text-slate-600">Dia:</label>
+                  <select id="arranchamentoExportDate" aria-label="Dia do arranchamento para gerar PDF" class="rounded-md border border-slate-200 px-3 py-2 text-sm"></select>
+                  <button id="arranchamentoDailyPdf" type="button" disabled class="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-50">Gerar PDF do dia</button>
+                  <button id="arranchamentoExport" type="button" disabled class="rounded-md border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-50">Exportar semana CSV</button>
+                </div>
               </div>
               <div class="overflow-x-auto">
                 <table class="w-full min-w-[760px] text-left text-sm">
